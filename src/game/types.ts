@@ -469,6 +469,9 @@ export interface HudSnapshot {
   trapCounts: number;
   padCount: number;
   bugsRemaining: number;
+  timeLeft: number; // seconds left on the party clock (0 for endless)
+  timeTotal: number; // 0 = no clock (endless)
+  hurry: boolean; // last stretch: cakes go stale twice as fast
 }
 
 export interface LevelResult {
@@ -490,4 +493,6 @@ export interface LevelResult {
   totalCashEarned: number;
   newlyUnlocked: ToolId | null;
   unlockedEndless: boolean;
+  timeUp: boolean;
+  cashFromTime: number;
 }

@@ -3,7 +3,7 @@ import { PowerDef, PowerId } from './types';
 /**
  * POWERS — one brand-new, completely different special ability is unlocked by clearing each
  * of the stages 11-30 (stages 1-10 unlock the classic weapons, traps and the Glass Dome).
- * Every power is used from the side dock during a stage. "Targeted" powers are armed first and
+ * Every power is used from the bottom tool belt during a stage. "Targeted" powers are armed first and
  * then released by tapping the table; the others fire instantly.
  */
 export const POWER_ORDER: PowerId[] = [

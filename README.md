@@ -10,9 +10,11 @@ BUZZ OFF CAKE (a.k.a. *BUZZ OFF! — Cake Guard*) is a colourful 3D tower-defens
 - **30 unique bosses** – every boss is a completely different creature with its own 3D model (worm, snail, scorpion, spider, cobra, dragon…), silly accessories and special abilities (dash, summon, hop, boost, empress rage…).
 - **Mini-bosses in the waves** – each stage's boss creature also marches in that stage's regular waves as a small, much weaker version.
 - **Endless Frenzy** mode – unlocked after beating stage 25, with an infinite swarm and rotating bosses.
-- **20 Powers** – stages 11-30 each unlock one brand-new, completely different special ability (Frost Blast, Cherry Bomb, Time Warp, Laser Lane, Sugar Vortex, Thunder Storm, Phoenix Candle, Royal Decree…). Use them from the side dock or with hotkeys; upgrade them in the shop.
+- **20 Powers** – stages 11-30 each unlock one brand-new, completely different special ability (Frost Blast, Cherry Bomb, Time Warp, Laser Lane, Sugar Vortex, Thunder Storm, Phoenix Candle, Royal Decree…). They live in the scrollable tool belt at the bottom (no more side dock) next to the weapons & traps, and also work with hotkeys; upgrade them in the shop.
 - **5 weapons** – Fly Swatter, NOPE-X Spray, Zap Racket, La Chancla and the Golden Swatter.
 - **6 traps + 1 gadget** – Sticky Glue, Turbo Fan, UV Bug Lamp, Citronella Coil, Honey Decoy, Mini-Vac and the Glass Dome.
+- **A new tool after EVERY stage** – clearing each of the 30 stages adds one more, completely different tool to the bottom tool belt (scrollable with touch, mouse wheel or arrows).
+- **Party clock & stale cakes** – every stage has a time limit (shown next to the wave counter); when it runs out the cakes are lost. Cakes also slowly go stale while a wave is running (twice as fast in the final 20% of the clock), so stages and Endless Frenzy can never drag on forever. Finishing early pays a speed bonus.
 - **Bakery shop & Empire upgrades** – spend the cash you earn on permanent upgrades.
 - **Combos & Sugar Rush fever**, golden bonus bugs, star ratings (1-3 ★ per stage).
 - Expressive cakes whose faces react to the danger around them 😰

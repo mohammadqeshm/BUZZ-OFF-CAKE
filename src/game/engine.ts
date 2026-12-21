@@ -2,6 +2,8 @@ import * as THREE from 'three';
 import { sound } from './audio';
 import {
   BUGS,
+  cakeDecayRate,
+  computeLevelTime,
   createEndlessConfig,
   ENDLESS_LEVEL_ID,
   DOME_GADGET,
@@ -359,6 +361,10 @@ export class BuzzOffEngine {
   private shakeAmp = 0;
   private hitstop = 0;
   private elapsed = 0;
+  private timeLeft = 0;
+  private timeTotal = 0;
+  private timeWarn = 0;
+  private decayFxTimer = 0;
   private hudAccum = 0;
   private rafId: number | null = null;
   private lastFrame = 0;
@@ -499,6 +505,10 @@ export class BuzzOffEngine {
     this.phase = 'playing';
     this.setupStage(cfg, false);
     this.waveIndex = 0;
+    this.timeTotal = computeLevelTime(cfg);
+    this.timeLeft = this.timeTotal;
+    this.timeWarn = 0;
+    this.decayFxTimer = 0;
     this.kills = 0;
     this.killCoinTotal = 0;
     this.combo = 0;
@@ -2082,6 +2092,10 @@ export class BuzzOffEngine {
     this.updateStrikeAnim(dt);
     this.updateCamera(dt);
 
+    // Party clock + cake staling: the stage can never drag on forever
+    this.updatePartyClock(dt);
+    if (this.phase !== 'playing') return;
+
     // Check defeat (all treats at 0%)
     if (this.treats.length > 0 && this.treats.every((t) => t.hp <= 0)) {
       this.finishLevel(false);
@@ -2092,6 +2106,46 @@ export class BuzzOffEngine {
     if (this.hudAccum >= 0.065) {
       this.hudAccum = 0;
       this.emitHud();
+    }
+  }
+
+  private isHurry(): boolean {
+    return this.timeTotal > 0 && this.timeLeft <= this.timeTotal * 0.2;
+  }
+
+  private updatePartyClock(dt: number) {
+    if (this.timeTotal > 0) {
+      this.timeLeft = Math.max(0, this.timeLeft - dt);
+      if (this.timeLeft <= 30 && this.timeWarn < 1 && this.timeTotal > 60) {
+        this.timeWarn = 1;
+        this.showBanner('30 SECONDS LEFT!', 'CAKES ARE GOING STALE FAST!', 'boss');
+        this.shakeAmp = Math.max(this.shakeAmp, 0.12);
+      }
+      if (this.timeLeft <= 10 && this.timeWarn < 2) {
+        this.timeWarn = 2;
+        this.showBanner('10 SECONDS!', 'HURRY!', 'boss');
+      }
+      if (this.timeLeft <= 0) {
+        this.finishLevel(false, true);
+        return;
+      }
+    }
+
+    // Cakes slowly get nibbled / go stale while a wave is running
+    if (this.inPrep || this.domeTimer > 0) return;
+    const rate = cakeDecayRate(this.level, this.waveIndex) * (this.isHurry() ? 2 : 1);
+    this.decayFxTimer -= dt;
+    const fx = this.decayFxTimer <= 0;
+    if (fx) this.decayFxTimer = 1.8;
+    for (const tr of this.treats) {
+      if (tr.hp <= 0) continue;
+      tr.hp = Math.max(0, tr.hp - tr.maxHp * rate * dt);
+      if (tr.hp <= 0) {
+        sound.playCakeKo();
+        this.spawnCallout('STALE!', tr.x, 1.9, tr.z, '#EF4444', 1.3, true);
+      } else if (fx) {
+        this.spawnBurst(tr.x + (Math.random() - 0.5) * 0.8, 0.9, tr.z + (Math.random() - 0.5) * 0.8, tr.visual.crumbColor, 2, 1.2);
+      }
     }
   }
 
@@ -2136,7 +2190,7 @@ export class BuzzOffEngine {
     this.emitHud();
   }
 
-  private finishLevel(victory: boolean) {
+  private finishLevel(victory: boolean, timeUp = false) {
     this.phase = victory ? 'victory' : 'defeat';
     this.pointerDown = false;
     this.selectedTrapToBuild = null;
@@ -2173,7 +2227,8 @@ export class BuzzOffEngine {
     const cashFromBonus = victory
       ? Math.round(this.level.clearCash * (firstClear ? 1.0 : 0.65))
       : Math.max(15, Math.round(this.waveIndex * 16));
-    const totalCashEarned = cashFromKills + cashFromFreshness + cashFromLeftover + cashFromBonus;
+    const cashFromTime = victory && this.timeTotal > 0 ? Math.min(90, Math.round(this.timeLeft * 0.35)) : 0;
+    const totalCashEarned = cashFromKills + cashFromFreshness + cashFromLeftover + cashFromBonus + cashFromTime;
 
     // Update persistent save
     const nextSave: SaveData = {
@@ -2227,6 +2282,8 @@ export class BuzzOffEngine {
         totalCashEarned,
         newlyUnlocked,
         unlockedEndless,
+        timeUp,
+        cashFromTime,
       },
       nextSave
     );
@@ -3435,6 +3492,9 @@ export class BuzzOffEngine {
       trapCounts: this.traps.length,
       padCount: this.pads.length,
       bugsRemaining: this.bugs.filter((b) => b.kind !== 'golden').length + this.spawnQueue.filter((q) => q.kind !== 'golden').length,
+      timeLeft: this.timeLeft,
+      timeTotal: this.timeTotal,
+      hurry: this.isHurry(),
     });
   }
 

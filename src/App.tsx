@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ArrowUpCircle,
+  ChevronLeft,
+  ChevronRight,
+  Clock,
   Heart,
   Pause,
   Play,
@@ -63,16 +66,29 @@ export function App() {
   const [hud, setHud] = useState<HudSnapshot | null>(null);
   const [result, setResult] = useState<LevelResult | null>(null);
   const [modal, setModal] = useState<'none' | 'levels' | 'shop'>('none');
-  const [mobileTab, setMobileTab] = useState<'swat' | 'build'>('swat');
-  const prevTrapRef = useRef<TrapId | null>(null);
+  const dockRef = useRef<HTMLDivElement | null>(null);
+  const [dockScroll, setDockScroll] = useState({ left: false, right: false });
 
-  useEffect(() => {
-    const cur = hud?.selectedTrapToBuild ?? null;
-    if (prevTrapRef.current && !cur && hud && !hud.inPrep) {
-      setMobileTab('swat');
-    }
-    prevTrapRef.current = cur;
-  }, [hud?.selectedTrapToBuild, hud?.inPrep, hud]);
+  const updateDockScroll = useCallback(() => {
+    const el = dockRef.current;
+    if (!el) return;
+    const left = el.scrollLeft > 4;
+    const right = el.scrollLeft + el.clientWidth < el.scrollWidth - 4;
+    setDockScroll((p) => (p.left === left && p.right === right ? p : { left, right }));
+  }, []);
+
+  const scrollDock = (dir: -1 | 1) => {
+    const el = dockRef.current;
+    if (!el) return;
+    el.scrollBy({ left: dir * Math.max(160, el.clientWidth * 0.7), behavior: 'smooth' });
+  };
+
+  const jumpToSection = (id: string) => {
+    const el = dockRef.current;
+    const target = el?.querySelector<HTMLElement>(`[data-section="${id}"]`);
+    if (!el || !target) return;
+    el.scrollTo({ left: Math.max(0, target.offsetLeft - 8), behavior: 'smooth' });
+  };
 
   const commitSave = useCallback((next: SaveData) => {
     setSave(next);
@@ -183,7 +199,6 @@ export function App() {
   const startLevel = (id: number) => {
     setResult(null);
     setModal('none');
-    setMobileTab('swat');
     engineRef.current?.startLevel(id);
   };
 
@@ -199,7 +214,17 @@ export function App() {
   const unlockedPowers = POWER_ORDER.filter((id) => save.unlockedTools.includes(id));
   const isPlaying = hud?.phase === 'playing';
   const allMuted = save.sfxMuted && save.musicMuted;
-  const compactMobileSplit = unlockedWeapons.length + unlockedTraps.length + (hasDome ? 1 : 0) > 5;
+  const toolCount = unlockedWeapons.length + unlockedTraps.length + unlockedPowers.length + (hasDome ? 1 : 0);
+
+  useEffect(() => {
+    updateDockScroll();
+    const t = window.setTimeout(updateDockScroll, 120);
+    window.addEventListener('resize', updateDockScroll);
+    return () => {
+      window.clearTimeout(t);
+      window.removeEventListener('resize', updateDockScroll);
+    };
+  }, [toolCount, isPlaying, updateDockScroll]);
 
   const renderWeaponBtn = (id: WeaponId, idx: number) => {
     if (!hud) return null;
@@ -290,11 +315,11 @@ export function App() {
         key={id}
         onClick={() => engineRef.current?.usePower(id)}
         title={`${p.name} — ${p.tag} (${p.cost > 0 ? `${p.cost} coins, ` : ''}key ${p.hotkey})`}
-        className={`relative shrink-0 w-[46px] h-[50px] sm:w-[54px] sm:h-[58px] rounded-2xl border-[2.5px] border-[#2B1810] flex flex-col items-center justify-center overflow-hidden transition-transform ${
+        className={`relative shrink-0 w-[50px] h-[56px] sm:w-[62px] sm:h-[64px] rounded-2xl border-[2.5px] border-[#2B1810] flex flex-col items-center justify-center overflow-hidden transition-transform ${
           armed
-            ? 'bg-[#4ADE80] -translate-x-1 shadow-[0_3px_0_#2B1810] ring-2 ring-[#15803D] cursor-pointer'
+            ? 'bg-[#4ADE80] -translate-y-1 shadow-[0_4px_0_#2B1810] ring-2 ring-[#15803D] cursor-pointer'
             : usable
-            ? 'bg-[#FFF9EE] hover:-translate-x-0.5 shadow-[0_3px_0_#2B1810] cursor-pointer'
+            ? 'bg-[#FFF9EE] hover:-translate-y-0.5 shadow-[0_3px_0_#2B1810] cursor-pointer'
             : 'bg-[#EAE2D6] shadow-[0_2px_0_#2B1810] cursor-not-allowed'
         }`}
       >
@@ -432,6 +457,19 @@ export function App() {
                 <span>
                   {hud.endless ? `W${hud.wave}` : `${hud.wave}/${hud.totalWaves}`}
                 </span>
+                {hud.timeTotal > 0 && (
+                  <>
+                    <span className="opacity-35">•</span>
+                    <span
+                      className={`inline-flex items-center gap-1 tabular-nums ${
+                        hud.hurry ? 'text-[#DC2626] animate-pulse-soft' : ''
+                      }`}
+                    >
+                      <Clock className="w-3.5 h-3.5 stroke-[3]" />
+                      {Math.floor(hud.timeLeft / 60)}:{String(Math.floor(hud.timeLeft % 60)).padStart(2, '0')}
+                    </span>
+                  </>
+                )}
               </div>
 
               <div className="sticker-pill rounded-2xl px-2 sm:px-3 py-1 flex items-center gap-1.5 sm:gap-2">
@@ -634,16 +672,6 @@ export function App() {
             </div>
           )}
 
-          {/* Powers dock (unlocked by clearing stages 11-30) */}
-          {isPlaying && unlockedPowers.length > 0 && (
-            <div className="pointer-events-none fixed right-1.5 sm:right-3 top-[62px] sm:top-[70px] bottom-[126px] sm:bottom-[138px] z-20 flex flex-col justify-end items-end">
-              <div className="pointer-events-auto max-h-full overflow-y-auto no-scrollbar sticker-pill rounded-2xl p-1.5 flex flex-col gap-1.5">
-                <div className="text-center font-display text-[8px] sm:text-[9px] font-bold tracking-widest text-[#6B4F3F] -mb-0.5">POWERS</div>
-                {unlockedPowers.map(renderPowerBtn)}
-              </div>
-            </div>
-          )}
-
           {/* Bottom Dock: Weapons + Traps + Dome */}
           <div className="pointer-events-none fixed bottom-0 inset-x-0 z-20 safe-bottom px-2 sm:px-4 pb-2 flex flex-col items-center gap-1.5">
             {/* Subtle 1-line contextual hint */}
@@ -653,69 +681,73 @@ export function App() {
               </div>
             )}
 
-            {/* Mobile compact tab switcher when many tools are unlocked */}
-            {compactMobileSplit && (
-              <div className="pointer-events-auto flex sm:hidden items-center gap-1.5">
-                <button
-                  onClick={() => {
-                    setMobileTab('swat');
-                    engineRef.current?.selectTrapToBuild(null);
-                  }}
-                  className={`sticker-btn-sm rounded-full px-3.5 py-0.5 font-display text-xs font-bold ${
-                    mobileTab === 'swat' && !hud.selectedTrapToBuild ? 'bg-[#FFD166]' : 'bg-[#FFF9EE]/90'
-                  }`}
-                >
-                  SWAT
-                </button>
-                <button
-                  onClick={() => setMobileTab('build')}
-                  className={`sticker-btn-sm rounded-full px-3.5 py-0.5 font-display text-xs font-bold ${
-                    mobileTab === 'build' || hud.selectedTrapToBuild ? 'bg-[#4ADE80]' : 'bg-[#FFF9EE]/90'
-                  }`}
-                >
-                  TRAPS ({unlockedTraps.length})
-                </button>
+            {/* Quick-jump chips (scroll the tool belt to a section) */}
+            {unlockedPowers.length > 0 && (
+              <div className="pointer-events-auto flex items-center gap-1.5">
+                {[
+                  ['tools', 'TOOLS', '#FFD166'],
+                  ['traps', 'TRAPS', '#4ADE80'],
+                  ['powers', `POWERS (${unlockedPowers.length})`, '#C4B5FD'],
+                ].map(([id, label, color]) => (
+                  <button
+                    key={id}
+                    onClick={() => jumpToSection(id)}
+                    className="sticker-btn-sm rounded-full px-3 py-0.5 font-display text-[11px] sm:text-xs font-bold text-[#2B1810]"
+                    style={{ backgroundColor: color }}
+                  >
+                    {label}
+                  </button>
+                ))}
               </div>
             )}
 
-            {/* Desktop & small-kit unified dock */}
-            <div className="pointer-events-auto max-w-[97vw] overflow-x-auto no-scrollbar sticker-pill rounded-3xl px-3 pt-3 pb-2.5 flex items-center gap-1.5 sm:gap-2">
-              {/* Mobile split view */}
-              {compactMobileSplit ? (
-                <>
-                  <div className="flex sm:hidden items-center gap-1.5">
-                    {mobileTab === 'build' || hud.selectedTrapToBuild ? (
-                      <>
-                        {unlockedTraps.map(renderTrapBtn)}
-                        {renderDomeBtn()}
-                      </>
-                    ) : (
-                      <>
-                        {unlockedWeapons.map(renderWeaponBtn)}
-                        {renderDomeBtn()}
-                      </>
-                    )}
-                  </div>
-                  <div className="hidden sm:flex items-center gap-2">
-                    {unlockedWeapons.map(renderWeaponBtn)}
-                    <div className="w-[2.5px] h-10 rounded-full bg-[#2B1810]/25 mx-0.5 shrink-0" />
-                    {unlockedTraps.map(renderTrapBtn)}
-                    {hasDome && (
-                      <>
-                        <div className="w-[2.5px] h-10 rounded-full bg-[#2B1810]/25 mx-0.5 shrink-0" />
-                        {renderDomeBtn()}
-                      </>
-                    )}
-                  </div>
-                </>
-              ) : (
-                <>
+            {/* Scrollable tool belt: every cleared stage adds a new tool */}
+            <div className="pointer-events-auto max-w-[97vw] sticker-pill rounded-3xl pl-1 pr-1 pt-3 pb-2.5 flex items-center gap-1">
+              <button
+                aria-label="Scroll tools left"
+                onClick={() => scrollDock(-1)}
+                className={`shrink-0 w-6 h-10 rounded-full flex items-center justify-center text-[#2B1810] transition-opacity ${
+                  dockScroll.left ? 'opacity-100 cursor-pointer hover:bg-[#2B1810]/10' : 'opacity-0 pointer-events-none'
+                }`}
+              >
+                <ChevronLeft className="w-5 h-5 stroke-[3]" />
+              </button>
+              <div
+                ref={dockRef}
+                onScroll={updateDockScroll}
+                onWheel={(e) => {
+                  const el = dockRef.current;
+                  if (el && Math.abs(e.deltaY) > Math.abs(e.deltaX)) el.scrollLeft += e.deltaY;
+                }}
+                className="relative min-w-0 overflow-x-auto no-scrollbar flex items-center gap-1.5 sm:gap-2 pt-1 pb-0.5 px-0.5"
+                style={{ touchAction: 'pan-x', WebkitOverflowScrolling: 'touch', overscrollBehaviorX: 'contain' }}
+              >
+                <div data-section="tools" className="flex items-center gap-1.5 sm:gap-2 shrink-0">
                   {unlockedWeapons.map(renderWeaponBtn)}
-                  <div className="w-[2.5px] h-9 sm:h-10 rounded-full bg-[#2B1810]/25 mx-0.5 shrink-0" />
-                  {unlockedTraps.map(renderTrapBtn)}
                   {renderDomeBtn()}
-                </>
-              )}
+                </div>
+                <div className="w-[2.5px] h-9 sm:h-10 rounded-full bg-[#2B1810]/25 mx-0.5 shrink-0" />
+                <div data-section="traps" className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+                  {unlockedTraps.map(renderTrapBtn)}
+                </div>
+                {unlockedPowers.length > 0 && (
+                  <>
+                    <div className="w-[2.5px] h-9 sm:h-10 rounded-full bg-[#2B1810]/25 mx-0.5 shrink-0" />
+                    <div data-section="powers" className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+                      {unlockedPowers.map(renderPowerBtn)}
+                    </div>
+                  </>
+                )}
+              </div>
+              <button
+                aria-label="Scroll tools right"
+                onClick={() => scrollDock(1)}
+                className={`shrink-0 w-6 h-10 rounded-full flex items-center justify-center text-[#2B1810] transition-opacity ${
+                  dockScroll.right ? 'opacity-100 cursor-pointer hover:bg-[#2B1810]/10' : 'opacity-0 pointer-events-none'
+                }`}
+              >
+                <ChevronRight className="w-5 h-5 stroke-[3]" />
+              </button>
             </div>
           </div>
         </>

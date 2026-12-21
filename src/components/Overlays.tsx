@@ -333,7 +333,7 @@ export const ShopModal: React.FC<ShopProps> = ({
           {tab === 'powers' && (
             <>
               <div className="rounded-xl bg-[#FEF3C7] border-2 border-[#2B1810]/40 px-3 py-2 text-xs font-bold text-[#6B4F3F]">
-                Every stage from 11 to 30 unlocks a brand-new power. Use them from the side dock in a stage
+                Every stage from 11 to 30 unlocks a brand-new power. Use them from the tool belt at the bottom in a stage
                 (or with the hotkey) — targeted ones are armed first, then tap the table!
               </div>
               {POWER_ORDER.map((id) => {
@@ -458,12 +458,18 @@ export const ResultModal: React.FC<ResultProps> = ({
           }`}
         >
           <div className="font-display text-2xl sm:text-3xl font-bold text-[#FFF9EE] text-stroke-sm">
-            {result.victory ? 'CAKE SAVED!' : result.endless ? `WAVE ${result.waveReached}!` : 'CAKE DEVOURED!'}
+            {result.victory ? 'CAKE SAVED!' : result.timeUp ? "TIME'S UP!" : result.endless ? `WAVE ${result.waveReached}!` : 'CAKE DEVOURED!'}
           </div>
           <div className="font-display text-xs font-bold text-[#FFF9EE]/95 uppercase tracking-wider">
             {result.levelName}
           </div>
         </div>
+
+        {result.timeUp && (
+          <div className="rounded-xl border-2 border-[#2B1810] bg-[#FEE2E2] px-3 py-1.5 mb-2 font-display text-xs font-bold text-[#B91C1C]">
+            THE PARTY CLOCK RAN OUT — THE CAKES WENT STALE! CLEAR WAVES FASTER.
+          </div>
+        )}
 
         {/* Stars or sad cake */}
         {result.victory ? (
@@ -523,6 +529,12 @@ export const ResultModal: React.FC<ResultProps> = ({
               <div className="font-display text-base font-bold">×{result.maxCombo}</div>
             </div>
           </div>
+          {result.cashFromTime > 0 && (
+            <div className="flex items-center justify-between pb-2 mb-2 border-b-2 border-dashed border-[#E5D9C5] font-display text-xs font-bold text-[#7C5E4C]">
+              <span>SPEED BONUS (TIME LEFT)</span>
+              <span className="text-[#15803D]">+${result.cashFromTime}</span>
+            </div>
+          )}
           <div className="flex items-center justify-between font-display text-base sm:text-lg font-bold text-[#15803D]">
             <span className="text-[#2B1810] text-sm">
               {result.victory ? 'PROFIT BANKED' : 'BOUNTY KEPT'}

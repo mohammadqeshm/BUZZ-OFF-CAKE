@@ -2716,6 +2716,28 @@ for (const pid of POWER_ORDER) {
 /** Endless Frenzy always sits right after the last campaign stage. */
 export const ENDLESS_LEVEL_ID = LEVELS.length + 1;
 
+/**
+ * Party clock: every regular stage has a hard time limit. It is built from the stage's own waves
+ * (prep + spawn length + time to hunt the stragglers) with some breathing room. When it hits
+ * zero the party is over and the cakes are lost.
+ */
+export function computeLevelTime(l: LevelConfig): number {
+  if (l.endless) return 0;
+  let t = 9;
+  for (const w of l.waves) {
+    let spawn = w.boss ? 2.2 : 0;
+    for (const g of w.groups) spawn = Math.max(spawn, g.delay + Math.max(0, g.count - 1) * g.interval);
+    t += 7 + spawn + (w.boss ? 30 : 15);
+  }
+  return Math.round((t * 1.45) / 5) * 5;
+}
+
+/** Cake staling: fraction of max freshness every cake loses per second while a wave is running. */
+export function cakeDecayRate(l: LevelConfig, waveIndex: number): number {
+  if (l.endless) return Math.min(0.0045, 0.0009 + waveIndex * 0.00007);
+  return 0.0004 + l.id * 0.00002;
+}
+
 export function createEndlessConfig(): LevelConfig {
   const base = LEVELS[9];
   return {
