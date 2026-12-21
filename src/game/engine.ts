@@ -2099,7 +2099,7 @@ export class BuzzOffEngine {
 
       // Special abilities (wasp dash, hopper leap, stinkbug puff, boss moves!)
       if (b.stunTimer <= 0) {
-        if (b.kind === 'hopper' || (b.isBoss && b.bossDef?.ability === 'hop')) {
+        if (b.kind === 'hopper' || b.kind === 'toad' || b.kind === 'flea' || (b.isBoss && b.bossDef?.ability === 'hop')) {
           if (b.hopProgress >= 0) {
             b.hopProgress += dt * 1.65;
             if (b.hopProgress >= 1) b.hopProgress = -1;
@@ -2178,6 +2178,8 @@ export class BuzzOffEngine {
         if (b.kind === 'fruitfly') weave = Math.sin(b.phase * 1.6) * 0.9;
         else if (b.kind === 'fly' || b.kind === 'moth') weave = Math.sin(b.phase * 0.7) * 0.45;
         else if (b.kind === 'mosquito') weave = Math.sin(b.phase * 0.85) * 0.3;
+        else if (b.kind === 'firefly') weave = Math.sin(b.phase * 0.9) * 0.5;
+        else if (b.kind === 'dragonfly' || b.kind === 'jellyfish') weave = Math.sin(b.phase * 0.8) * 0.22;
         const mx = nx - nz * weave;
         const mz = nz + nx * weave;
         const ml = Math.hypot(mx, mz) || 1;
@@ -2301,8 +2303,11 @@ export class BuzzOffEngine {
   }
 
   private animateBugLimbs(b: BugEntity, _dt: number) {
+    // Signature creatures animate themselves (worm wiggle, claw snap, tentacles, glow…)
+    if (b.visual.anim) b.visual.anim(this.elapsed + b.phase);
     if (b.visual.wings.length >= 2) {
-      const flap = Math.sin(this.elapsed * (b.kind === 'moth' ? 18 : 38) + b.phase) * 0.62;
+      const flapSpeed = b.kind === 'moth' ? 18 : b.kind === 'dragon' ? 13 : b.kind === 'cicada' ? 46 : 38;
+      const flap = Math.sin(this.elapsed * flapSpeed + b.phase) * 0.62;
       b.visual.wings[0].rotation.z = flap;
       b.visual.wings[1].rotation.z = -flap;
     }

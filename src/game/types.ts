@@ -15,7 +15,33 @@ export type BugKind =
   | 'moth'
   | 'hopper'
   | 'stinkbug'
-  | 'golden';
+  | 'golden'
+  // Signature creatures: each stage owns one (its boss + a weaker "mini" version)
+  | 'worm'
+  | 'snail'
+  | 'silverfish'
+  | 'scorpion'
+  | 'centipede'
+  | 'crab'
+  | 'firefly'
+  | 'mantis'
+  | 'cicada'
+  | 'ladybug'
+  | 'earwig'
+  | 'spider'
+  | 'flea'
+  | 'alien'
+  | 'caterpillar'
+  | 'pillbug'
+  | 'octopus'
+  | 'dragonfly'
+  | 'cobra'
+  | 'rat'
+  | 'toad'
+  | 'jellyfish'
+  | 'invader'
+  | 'salamander'
+  | 'dragon';
 
 export type TreatKind =
   | 'shortcake'
@@ -42,7 +68,28 @@ export type TreatKind =
   | 'popcorn_bucket'
   | 'galaxy_cake'
   | 'rainbow_cake'
-  | 'candy_castle';
+  | 'candy_castle'
+  // Stages 16-25
+  | 'ice_cream_cake'
+  | 'milkshake'
+  | 'treasure_cake'
+  | 'skull_cupcake'
+  | 'pineapple_cake'
+  | 'fruit_tart'
+  | 'pyramid_cake'
+  | 'baklava'
+  | 'trifle'
+  | 'honey_cake'
+  | 'harvest_cake'
+  | 'acorn_muffin'
+  | 'pearl_cake'
+  | 'jelly_cake'
+  | 'pixel_cake'
+  | 'soda_float'
+  | 'volcano_cake'
+  | 'lava_cake'
+  | 'cloud_cake'
+  | 'angel_cake';
 
 export type TreatMood =
   | 'happy'
@@ -70,7 +117,18 @@ export type ThemeId =
   | 'halloween'
   | 'carnival'
   | 'space'
-  | 'candy';
+  | 'candy'
+  // Stages 16-25
+  | 'icecream'
+  | 'pirate'
+  | 'jungle'
+  | 'desert'
+  | 'medieval'
+  | 'autumn'
+  | 'reef'
+  | 'arcade'
+  | 'volcano'
+  | 'cloud';
 
 export type GamePhase =
   | 'title'
@@ -181,7 +239,18 @@ export interface BossDef {
     | 'witch'
     | 'ringmaster'
     | 'astro'
-    | 'candycrown';
+    | 'candycrown'
+    | 'pirate'
+    | 'chef'
+    | 'pharaoh'
+    | 'knight'
+    | 'strawhat'
+    | 'neon'
+    | 'magma'
+    | 'cloudcrown'
+    | 'party'
+    | 'tiara'
+    | 'goggles';
   ability: 'dash' | 'summon' | 'boost' | 'hop' | 'empress';
   summonKind?: BugKind;
 }
@@ -227,7 +296,7 @@ export interface LevelTheme {
 }
 
 export interface LevelConfig {
-  id: number; // 1..15 (16 = endless)
+  id: number; // 1..25 (26 = endless)
   name: string;
   subtitle: string;
   theme: LevelTheme;
@@ -243,7 +312,7 @@ export interface LevelConfig {
 }
 
 export interface SaveData {
-  unlockedLevel: number; // 1..15
+  unlockedLevel: number; // 1..25
   endlessUnlocked: boolean;
   endlessBestWave: number;
   stars: Record<number, number>; // levelId -> 1..3

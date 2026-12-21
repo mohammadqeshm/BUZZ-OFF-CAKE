@@ -2,6 +2,11 @@ import * as THREE from 'three';
 import { TABLE_D, TABLE_W } from './config';
 import { CakeFacePainter, createFloorTexture, createTableTexture } from './textures';
 import { BossDef, BugKind, LevelTheme, TrapId, TreatKind, WeaponId } from './types';
+import { CreatureResult } from './creatureKit';
+import { buildCreaturesA } from './creaturesA';
+import { buildCreaturesB } from './creaturesB';
+import { buildExtraTreat } from './treatsExtra';
+import { buildExtraEnvironment } from './envExtra';
 
 function mat(color: string | number, roughness = 0.45, metalness = 0.05, extra?: THREE.MeshStandardMaterialParameters) {
   return new THREE.MeshStandardMaterial({ color, roughness, metalness, ...extra });
@@ -952,6 +957,19 @@ export function buildTreatVisual(kind: TreatKind, scale = 1): TreatVisual {
       faceW = 1.2;
       break;
     }
+    default: {
+      // Stages 16-25 cakes live in treatsExtra.ts
+      const extra = buildExtraTreat(kind, { body, garnishes, flames, mat, addCreamPuffs, addSprinkles });
+      if (extra) {
+        crumbColor = extra.crumbColor;
+        faceY = extra.faceY;
+        faceZ = extra.faceZ;
+        faceW = extra.faceW;
+        if (extra.faceTilt !== undefined) faceTilt = extra.faceTilt;
+        if (extra.darkSurface) darkSurface = true;
+      }
+      break;
+    }
   }
 
   // Scattered damage crumbs on the plate (hidden until bitten)
@@ -1083,6 +1101,8 @@ export interface BugVisual {
   hpFill: THREE.Mesh;
   stunRing: THREE.Mesh;
   bossRing?: THREE.Mesh;
+  /** Optional procedural animation for signature creatures (wiggle, snap, glow…) */
+  anim?: (t: number) => void;
 }
 
 export function buildBugVisual(
@@ -1358,11 +1378,18 @@ export function buildBugVisual(
     }
   }
 
+  // Signature creatures (one unique body plan per stage – boss AND mini version share it)
+  let creature: CreatureResult | null = null;
+  {
+    const ctx = { body, mat, reg, addEyes, addWings, addLegs, wings, legs };
+    creature = buildCreaturesA(kind, ctx) || buildCreaturesB(kind, ctx);
+  }
+
   // Hilarious Boss accessories!
   let bossRing: THREE.Mesh | undefined;
   if (boss) {
     const acc = new THREE.Group();
-    acc.position.set(0, 0.56, 0.12);
+    acc.position.set(0, creature ? creature.headY : 0.56, creature ? creature.headZ : 0.12);
     if (boss.accessory === 'crown' || boss.accessory === 'royal' || boss.accessory === 'stinkcrown') {
       const col = boss.accessory === 'stinkcrown' ? '#A3E635' : '#FACC15';
       const band = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.18, 0.18, 6), mat(col, 0.2, 0.75));
@@ -1388,7 +1415,8 @@ export function buildBugVisual(
       acc.add(hat);
     } else if (boss.accessory === 'sunglasses' || boss.accessory === 'visor') {
       const sg = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.12, 0.1), mat('#09090B', 0.1, 0.8));
-      sg.position.set(0, -0.22, 0.42);
+      sg.position.set(0, creature ? -0.16 : -0.22, creature ? 0.3 : 0.42);
+      if (creature) sg.scale.set(0.8, 0.9, 0.8);
       acc.add(sg);
     } else if (boss.accessory === 'horn') {
       const h = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.52, 8), mat('#FDE047', 0.2, 0.6));
@@ -1489,6 +1517,161 @@ export function buildBugVisual(
       const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.1, 0), mat('#67E8F9', 0.15, 0.4));
       gem.position.set(0, 0.2, 0);
       acc.add(gem);
+    } else if (boss.accessory === 'pirate') {
+      const hat = new THREE.Group();
+      const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.34, 0.04, 3), mat('#111827', 0.5));
+      brim.rotation.y = Math.PI / 6;
+      hat.add(brim);
+      const crown = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.24, 0.2, 3), mat('#1F2937', 0.5));
+      crown.rotation.y = Math.PI / 6;
+      crown.position.y = 0.11;
+      hat.add(crown);
+      const skull = new THREE.Mesh(new THREE.SphereGeometry(0.05, 8, 8), mat('#FFFFFF', 0.4));
+      skull.position.set(0, 0.1, 0.2);
+      hat.add(skull);
+      const bone = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.025, 0.02), mat('#FFFFFF', 0.4));
+      bone.position.set(0, 0.03, 0.21);
+      hat.add(bone);
+      hat.position.set(0, -0.02, 0.08);
+      acc.add(hat);
+      const patch = new THREE.Mesh(new THREE.CircleGeometry(0.07, 10), mat('#09090B', 0.4));
+      patch.position.set(0.1, -0.2, 0.3);
+      acc.add(patch);
+    } else if (boss.accessory === 'chef') {
+      const hat = new THREE.Group();
+      const band = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.17, 0.12, 14), mat('#FFFFFF', 0.6));
+      hat.add(band);
+      for (const [x, y, z, r] of [[0, 0.16, 0, 0.2], [-0.13, 0.12, 0.02, 0.14], [0.13, 0.12, 0.02, 0.14], [0, 0.14, -0.12, 0.13]] as [number, number, number, number][]) {
+        const puff = new THREE.Mesh(new THREE.SphereGeometry(r, 12, 10), mat('#FFFFFF', 0.6));
+        puff.position.set(x, y, z);
+        hat.add(puff);
+      }
+      hat.position.set(0, 0.0, 0.08);
+      acc.add(hat);
+    } else if (boss.accessory === 'pharaoh') {
+      const hat = new THREE.Group();
+      const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.24, 0.34, 4), mat('#FACC15', 0.25, 0.7));
+      cap.rotation.y = Math.PI / 4;
+      cap.position.y = 0.1;
+      hat.add(cap);
+      for (let i = 0; i < 3; i++) {
+        const st = new THREE.Mesh(new THREE.CylinderGeometry(0.15 + i * 0.03, 0.17 + i * 0.03, 0.04, 4), mat('#1D4ED8', 0.35));
+        st.rotation.y = Math.PI / 4;
+        st.position.y = -0.02 + i * 0.1;
+        hat.add(st);
+      }
+      const cobra = new THREE.Mesh(new THREE.ConeGeometry(0.045, 0.12, 8), mat('#EF4444', 0.3));
+      cobra.position.set(0, 0.0, 0.22);
+      hat.add(cobra);
+      hat.position.set(0, 0, 0.04);
+      acc.add(hat);
+    } else if (boss.accessory === 'knight') {
+      const hat = new THREE.Group();
+      const dome = new THREE.Mesh(new THREE.SphereGeometry(0.26, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.62), mat('#CBD5E1', 0.25, 0.75));
+      dome.position.y = -0.02;
+      hat.add(dome);
+      const slit = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.04, 0.05), mat('#0F172A', 0.4));
+      slit.position.set(0, -0.06, 0.24);
+      hat.add(slit);
+      const plume = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.3, 8), mat('#EF4444', 0.5));
+      plume.rotation.x = -0.6;
+      plume.position.set(0, 0.28, -0.08);
+      hat.add(plume);
+      hat.position.set(0, 0, 0.06);
+      acc.add(hat);
+    } else if (boss.accessory === 'strawhat') {
+      const hat = new THREE.Group();
+      const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.38, 0.03, 20), mat('#FDE68A', 0.8));
+      hat.add(brim);
+      const crown = new THREE.Mesh(new THREE.SphereGeometry(0.2, 14, 10, 0, Math.PI * 2, 0, Math.PI / 2), mat('#FCD34D', 0.8));
+      crown.position.y = 0.01;
+      hat.add(crown);
+      const band = new THREE.Mesh(new THREE.CylinderGeometry(0.205, 0.21, 0.06, 16), mat('#B91C1C', 0.5));
+      band.position.y = 0.04;
+      hat.add(band);
+      const leaf = new THREE.Mesh(new THREE.ConeGeometry(0.04, 0.14, 6), mat('#F97316', 0.5));
+      leaf.position.set(0.14, 0.08, 0.1);
+      leaf.rotation.z = -0.9;
+      hat.add(leaf);
+      hat.position.set(0, -0.02, 0.06);
+      acc.add(hat);
+    } else if (boss.accessory === 'neon') {
+      const glowM = new THREE.MeshBasicMaterial({ color: '#22D3EE' });
+      const arc = new THREE.Mesh(new THREE.TorusGeometry(0.27, 0.035, 8, 20, Math.PI), glowM);
+      arc.position.set(0, -0.08, 0.04);
+      acc.add(arc);
+      for (const s of [-1, 1]) {
+        const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.08, 14), new THREE.MeshBasicMaterial({ color: '#F472B6' }));
+        cup.rotation.z = Math.PI / 2;
+        cup.position.set(s * 0.27, -0.08, 0.04);
+        acc.add(cup);
+      }
+    } else if (boss.accessory === 'magma') {
+      const band = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.2, 0.1, 10), mat('#1C1917', 0.5));
+      acc.add(band);
+      for (let i = 0; i < 6; i++) {
+        const a = (i / 6) * Math.PI * 2;
+        const fl = new THREE.Mesh(
+          new THREE.ConeGeometry(0.06, 0.18 + (i % 2) * 0.1, 6),
+          new THREE.MeshBasicMaterial({ color: i % 2 ? '#FDE047' : '#FB923C' })
+        );
+        fl.position.set(Math.cos(a) * 0.17, 0.14 + (i % 2) * 0.05, Math.sin(a) * 0.17);
+        acc.add(fl);
+      }
+    } else if (boss.accessory === 'cloudcrown') {
+      const halo = new THREE.Mesh(new THREE.TorusGeometry(0.26, 0.035, 8, 22), new THREE.MeshBasicMaterial({ color: '#FDE047' }));
+      halo.rotation.x = Math.PI / 2;
+      halo.position.set(0, 0.2, 0);
+      acc.add(halo);
+      const band = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.17, 0.12, 8), mat('#FACC15', 0.2, 0.75));
+      acc.add(band);
+      for (const [x, y, r] of [[-0.12, 0.1, 0.09], [0, 0.14, 0.12], [0.12, 0.1, 0.09]] as [number, number, number][]) {
+        const c = new THREE.Mesh(new THREE.SphereGeometry(r, 10, 8), mat('#FFFFFF', 0.6));
+        c.position.set(x, y, 0);
+        acc.add(c);
+      }
+      const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.07, 0), mat('#F0ABFC', 0.15, 0.4));
+      gem.position.set(0, 0.3, 0);
+      acc.add(gem);
+    } else if (boss.accessory === 'party') {
+      const hat = new THREE.Group();
+      const cone = new THREE.Mesh(new THREE.ConeGeometry(0.17, 0.42, 14), mat('#F472B6', 0.4));
+      cone.position.y = 0.2;
+      hat.add(cone);
+      for (let i = 0; i < 3; i++) {
+        const st = new THREE.Mesh(new THREE.TorusGeometry(0.13 - i * 0.04, 0.015, 6, 14), mat('#FACC15', 0.4));
+        st.rotation.x = Math.PI / 2;
+        st.position.y = 0.08 + i * 0.1;
+        hat.add(st);
+      }
+      const pom = new THREE.Mesh(new THREE.SphereGeometry(0.06, 8, 8), mat('#38BDF8', 0.4));
+      pom.position.y = 0.43;
+      hat.add(pom);
+      hat.position.set(0, -0.02, 0.06);
+      acc.add(hat);
+    } else if (boss.accessory === 'tiara') {
+      const band = new THREE.Mesh(new THREE.TorusGeometry(0.2, 0.03, 8, 18, Math.PI), mat('#FACC15', 0.2, 0.8));
+      band.position.set(0, -0.02, 0.0);
+      acc.add(band);
+      for (let i = 0; i < 5; i++) {
+        const a = (i / 4) * Math.PI;
+        const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.045 + (i === 2 ? 0.03 : 0), 0), mat(i % 2 ? '#F472B6' : '#67E8F9', 0.15, 0.4));
+        gem.position.set(Math.cos(a) * 0.2, -0.02 + Math.sin(a) * 0.2 + 0.05, 0);
+        acc.add(gem);
+      }
+    } else if (boss.accessory === 'goggles') {
+      for (const s of [-1, 1]) {
+        const ring = new THREE.Mesh(new THREE.TorusGeometry(0.1, 0.03, 8, 16), mat('#B45309', 0.3, 0.6));
+        ring.position.set(s * 0.14, -0.14, 0.32);
+        acc.add(ring);
+        const lens = new THREE.Mesh(new THREE.CircleGeometry(0.095, 14), new THREE.MeshBasicMaterial({ color: '#38BDF8', transparent: true, opacity: 0.55 }));
+        lens.position.set(s * 0.14, -0.14, 0.32);
+        acc.add(lens);
+      }
+      const strap = new THREE.Mesh(new THREE.TorusGeometry(0.27, 0.025, 6, 20), mat('#78350F', 0.6));
+      strap.rotation.x = Math.PI / 2;
+      strap.position.set(0, -0.14, 0.12);
+      acc.add(strap);
     }
     body.add(acc);
 
@@ -1529,7 +1712,7 @@ export function buildBugVisual(
   stunRing.visible = false;
   root.add(stunRing);
 
-  return { root, body, shadow, wings, legs, flashMats, hpBarGroup, hpFill, stunRing, bossRing };
+  return { root, body, shadow, wings, legs, flashMats, hpBarGroup, hpFill, stunRing, bossRing, anim: creature?.anim };
 }
 
 export interface TrapVisual {
@@ -2464,6 +2647,9 @@ export function buildEnvironment(theme: LevelTheme): EnvironmentVisual {
       group.add(spr);
       floaters.push(spr);
     }
+  } else {
+    // Stages 16-25 scenery lives in envExtra.ts
+    buildExtraEnvironment(theme.id, { group, floaters, mat });
   }
 
   return { group, floaters, textures };

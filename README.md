@@ -6,9 +6,10 @@ BUZZ OFF CAKE (a.k.a. *BUZZ OFF! — Cake Guard*) is a colourful 3D tower-defens
 
 ## ✨ Features
 
-- **15 handcrafted stages** – each with its own theme, cakes, table & scenery, bug mix and boss.
-- **15 unique bosses** with silly accessories and special abilities (dash, summon, hop, boost, empress rage…).
-- **Endless Frenzy** mode – unlocked after beating stage 15, with an infinite swarm and rotating bosses.
+- **25 handcrafted stages** – each with its own theme, cakes, table & scenery, bug mix and boss.
+- **25 unique bosses** – every boss is a completely different creature with its own 3D model (worm, snail, scorpion, spider, cobra, dragon…), silly accessories and special abilities (dash, summon, hop, boost, empress rage…).
+- **Mini-bosses in the waves** – each stage's boss creature also marches in that stage's regular waves as a small, much weaker version.
+- **Endless Frenzy** mode – unlocked after beating stage 25, with an infinite swarm and rotating bosses.
 - **5 weapons** – Fly Swatter, NOPE-X Spray, Zap Racket, La Chancla and the Golden Swatter.
 - **6 traps + 1 gadget** – Sticky Glue, Turbo Fan, UV Bug Lamp, Citronella Coil, Honey Decoy, Mini-Vac and the Glass Dome.
 - **Bakery shop & Empire upgrades** – spend the cash you earn on permanent upgrades.
@@ -18,24 +19,34 @@ BUZZ OFF CAKE (a.k.a. *BUZZ OFF! — Cake Guard*) is a colourful 3D tower-defens
 
 ## 🗺️ Stages
 
-| #  | Stage                   | Cakes                          | Boss                |
-| -- | ----------------------- | ------------------------------ | ------------------- |
-| 1  | Sunny Kitchen           | Strawberry Shortcake           | Big Buzz            |
-| 2  | Park Picnic             | Twin Cupcakes                  | General Crumb       |
-| 3  | Paris Bakery            | Glazed Donuts                  | Baron von Fly       |
-| 4  | Backyard BBQ            | Grandma's Berry Pie            | Sting Daddy         |
-| 5  | Birthday Bash           | Trio Party Cakes               | Tanky Boi           |
-| 6  | Beach Boardwalk         | Tropical Sundaes               | El Cucaracho        |
-| 7  | Cozy Campfire           | Giant S'mores Cake             | Mothzilla           |
-| 8  | Matcha Café             | Matcha Roll & Mochi Trio       | Sensei Hop          |
-| 9  | Sunset Rooftop          | Tiramisu & Cheesecake          | Sir Stinks-a-Lot    |
-| 10 | Royal Wedding           | Grand Cake & Macarons          | Empress Buzzzilla   |
-| 11 | Frosty Chalet ❄️        | Yule Log & Gingerbread House   | Santa Claws         |
-| 12 | Haunted Pumpkin Patch 🎃 | Candy Apples & Pumpkin Pie     | Madame Hexfly       |
-| 13 | Carnival Midway 🎪      | Cotton Candy & Popcorn Stand   | The Great Bugini    |
-| 14 | Moonbase Sweets 🚀      | Galaxy Mirror Cake             | Commander Zero-G    |
-| 15 | Candy Kingdom 🍭        | Rainbow Cake & Sugar Castle    | King Buzzillion     |
-| ∞  | Endless Frenzy          | Survive the mega swarm!        | Rotating bosses     |
+| #  | Stage | Cakes | Boss (unique creature) |
+| -- | ----- | ----- | ---------------------- |
+| 1 | Sunny Kitchen | Strawberry Shortcake | Big Wiggle (earthworm) |
+| 2 | Park Picnic | Twin Cupcakes | General Shellshock (snail) |
+| 3 | Paris Bakery | Glazed Donuts | Baron von Silver (silverfish) |
+| 4 | Backyard BBQ | Grandma's Berry Pie | Claw Daddy (scorpion) |
+| 5 | Birthday Bash | Trio Party Cakes | Captain Crawly (centipede) |
+| 6 | Beach Boardwalk | Tropical Sundaes | King Clawdio (crab) |
+| 7 | Cozy Campfire | Giant S'mores Cake | Sir Glowbutt (firefly) |
+| 8 | Matcha Café | Matcha Roll & Mochi Trio | Sensei Mantis (praying mantis) |
+| 9 | Sunset Rooftop | Tiramisu & Cheesecake | Duke Cicada (cicada) |
+| 10 | Royal Wedding | Grand Cake & Macarons | Empress Ladybella (ladybug) |
+| 11 | Frosty Chalet ❄️ | Yule Log & Gingerbread House | Santa Claws (earwig) |
+| 12 | Haunted Pumpkin Patch 🎃 | Candy Apples & Pumpkin Pie | Madame Hexweb (black widow) |
+| 13 | Carnival Midway 🎪 | Cotton Candy & Popcorn Stand | The Great Fleagini (circus flea) |
+| 14 | Moonbase Sweets 🚀 | Galaxy Mirror Cake | Commander Zero-G (alien) |
+| 15 | Candy Kingdom 🍭 | Rainbow Cake & Sugar Castle | King Gummillion (gummy caterpillar) |
+| 16 | Ice Cream Parlor 🍦 | Ice Cream Cake & Milkshakes | Duke Rollo (pillbug) |
+| 17 | Pirate's Treasure Cove 🏴‍☠️ | Treasure Chest Cake & Skull Cupcakes | Captain Krakenbug (octopus) |
+| 18 | Jungle Brunch 🌴 | Pineapple Cake & Fruit Tarts | Admiral Skimmer (dragonfly) |
+| 19 | Desert Oasis 🏜️ | Pyramid Cake & Baklava | Pharaoh Sssnake (cobra) |
+| 20 | Medieval Banquet 🏰 | Honey Cake & Royal Trifle | Sir Squeaks-a-Lot (rat knight) |
+| 21 | Harvest Farm 🍂 | Harvest Cake & Acorn Muffins | Farmer Toadsworth (toad) |
+| 22 | Coral Reef Café 🐠 | Pearl Cake & Jelly Dome | Admiral Jellybelly (jellyfish) |
+| 23 | Neon Arcade 🕹️ | Pixel Cake & Soda Floats | Player Two (pixel invader) |
+| 24 | Volcano Forge 🌋 | Volcano Cake & Lava Cakes | Lord Embertail (lava salamander) |
+| 25 | Cloud Palace ☁️ | Angel Cake & Cloud Puffs | Nimbus the Cloud Wyrm (dragon) |
+| ∞ | Endless Frenzy | Survive the mega swarm! | Rotating bosses |
 
 ## 🎮 How to play
 
@@ -92,6 +103,12 @@ npm run preview
 │   │   ├── types.ts          # Shared TypeScript types
 │   │   ├── engine.ts         # Game loop, spawning, combat & rendering
 │   │   ├── meshes.ts         # Procedural 3D models (cakes, bugs, traps, scenery)
+│   │   ├── creatureKit.ts    # Helpers for the signature creature models
+│   │   ├── creaturesA.ts     # Unique boss/mini creatures, stages 1-13
+│   │   ├── creaturesB.ts     # Unique boss/mini creatures, stages 14-25
+│   │   ├── treatsExtra.ts    # Cakes for stages 16-25
+│   │   ├── envExtra.ts       # Scenery for stages 16-25
+│   │   ├── texturesExtra.ts  # Table & floor textures, stages 16-25
 │   │   ├── textures.ts       # Canvas-generated textures & cake faces
 │   │   ├── audio.ts          # Procedural sound effects & music
 │   │   └── platform.ts       # Save/load & platform hooks
@@ -105,13 +122,13 @@ Stages are fully data-driven:
 1. Add any new `ThemeId` / `TreatKind` (and boss accessory) to `src/game/types.ts`.
 2. Create the treat model in `buildTreatVisual` and the scenery in `buildEnvironment` (`src/game/meshes.ts`).
 3. Add a table / floor texture for the theme in `src/game/textures.ts`.
-4. Add a boss to `BOSSES` and the stage itself to `LEVELS` in `src/game/config.ts`.
+4. Build a NEW creature model in `creaturesA/B.ts`, add its mini stats to `BUGS` (via `miniDef`), a boss to `BOSSES` (same `baseKind`) and the stage to `LEVELS` in `src/game/config.ts`. The mini automatically joins that stage's waves.
 
 The level-select screen, star counter, "Next stage" flow and Endless unlock all adapt to `LEVELS.length` automatically.
 
 ## 💾 Save data
 
-Progress is stored in `localStorage` under the key `buzz_off_cake_guard_save_v1`. Saves from the original 10-stage version are migrated automatically.
+Progress is stored in `localStorage` under the key `buzz_off_cake_guard_save_v1`. Saves from the older 10- and 15-stage versions are migrated automatically.
 
 ## 📜 License
 

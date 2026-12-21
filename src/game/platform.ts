@@ -50,6 +50,10 @@ export const platformBridge = {
       // beaten it (and unlocked Endless) now continue straight into stage 11.
       const clearedLegacyFinale = merged.endlessUnlocked || (merged.stars[10] || 0) > 0;
       if (clearedLegacyFinale && merged.unlockedLevel < 11) merged.unlockedLevel = 11;
+      // Migration: the campaign grew from 15 to 25 stages. Players who had already beaten
+      // stage 15 (and unlocked Endless) continue straight into the new stage 16.
+      const clearedStage15 = (merged.stars[15] || 0) > 0;
+      if (clearedStage15 && merged.unlockedLevel < 16) merged.unlockedLevel = 16;
       merged.unlockedLevel = Math.min(Math.max(1, merged.unlockedLevel), LEVELS.length);
       return merged;
     } catch {
