@@ -1,0 +1,677 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  ArrowUpCircle,
+  Heart,
+  Pause,
+  Play,
+  Shield,
+  Skull,
+  Trash2,
+  Volume2,
+  VolumeX,
+  X,
+  Zap,
+} from 'lucide-react';
+import {
+  LevelSelectModal,
+  PauseModal,
+  ResultModal,
+  ShopModal,
+  TitleOverlay,
+} from './components/Overlays';
+import { CoinIcon, MoodFaceIcon, ToolIcon } from './components/ToolIcons';
+import { sound } from './game/audio';
+import {
+  DOME_GADGET,
+  EMPIRE_UPGRADES,
+  TRAP_ORDER,
+  TRAPS,
+  WEAPON_ORDER,
+  WEAPONS,
+} from './game/config';
+import { BuzzOffEngine } from './game/engine';
+import { platformBridge } from './game/platform';
+import {
+  EmpireUpgradeId,
+  HudSnapshot,
+  LevelResult,
+  SaveData,
+  TrapId,
+  WeaponId,
+} from './game/types';
+
+const TRAP_HOTKEYS: Record<TrapId, string> = {
+  glue: 'Q',
+  fan: 'W',
+  zapper: 'E',
+  coil: 'R',
+  decoy: 'T',
+  vacuum: 'Y',
+};
+
+export function App() {
+  const mountRef = useRef<HTMLDivElement | null>(null);
+  const fxRef = useRef<HTMLDivElement | null>(null);
+  const engineRef = useRef<BuzzOffEngine | null>(null);
+
+  const [save, setSave] = useState<SaveData>(() => platformBridge.loadSave());
+  const [hud, setHud] = useState<HudSnapshot | null>(null);
+  const [result, setResult] = useState<LevelResult | null>(null);
+  const [modal, setModal] = useState<'none' | 'levels' | 'shop'>('none');
+  const [mobileTab, setMobileTab] = useState<'swat' | 'build'>('swat');
+  const prevTrapRef = useRef<TrapId | null>(null);
+
+  useEffect(() => {
+    const cur = hud?.selectedTrapToBuild ?? null;
+    if (prevTrapRef.current && !cur && hud && !hud.inPrep) {
+      setMobileTab('swat');
+    }
+    prevTrapRef.current = cur;
+  }, [hud?.selectedTrapToBuild, hud?.inPrep, hud]);
+
+  const commitSave = useCallback((next: SaveData) => {
+    setSave(next);
+    platformBridge.writeSave(next);
+    engineRef.current?.updateSave(next);
+  }, []);
+
+  useEffect(() => {
+    if (!mountRef.current || !fxRef.current) return;
+    const initial = platformBridge.loadSave();
+    setSave(initial);
+    const engine = new BuzzOffEngine(mountRef.current, fxRef.current, initial, {
+      onHud: (snap) => setHud(snap),
+      onResult: (res, updatedSave) => {
+        setResult(res);
+        setSave(updatedSave);
+      },
+      onSave: (s) => setSave(s),
+    });
+    engineRef.current = engine;
+    return () => {
+      engine.dispose();
+      engineRef.current = null;
+    };
+  }, []);
+
+  // Shop purchase handlers
+  const buyWeapon = (id: WeaponId) => {
+    const w = WEAPONS[id];
+    const lvl = save.weaponLvls[id] || 1;
+    if (lvl >= w.maxMetaLvl) return;
+    const cost = w.upgradeCosts[lvl - 1];
+    if (save.bankCash < cost) return;
+    sound.unlock();
+    sound.playCashRegister();
+    commitSave({
+      ...save,
+      bankCash: save.bankCash - cost,
+      weaponLvls: { ...save.weaponLvls, [id]: lvl + 1 },
+    });
+  };
+
+  const buyTrap = (id: TrapId) => {
+    const t = TRAPS[id];
+    const lvl = save.trapLvls[id] || 1;
+    if (lvl >= t.maxMetaLvl) return;
+    const cost = t.metaCosts[lvl - 1];
+    if (save.bankCash < cost) return;
+    sound.unlock();
+    sound.playCashRegister();
+    commitSave({
+      ...save,
+      bankCash: save.bankCash - cost,
+      trapLvls: { ...save.trapLvls, [id]: lvl + 1 },
+    });
+  };
+
+  const buyDome = () => {
+    const lvl = save.domeLvl || 1;
+    if (lvl >= DOME_GADGET.maxMetaLvl) return;
+    const cost = DOME_GADGET.metaCosts[lvl - 1];
+    if (save.bankCash < cost) return;
+    sound.unlock();
+    sound.playCashRegister();
+    commitSave({
+      ...save,
+      bankCash: save.bankCash - cost,
+      domeLvl: lvl + 1,
+    });
+  };
+
+  const buyEmpire = (id: EmpireUpgradeId) => {
+    const e = EMPIRE_UPGRADES[id];
+    const lvl = save.empireLvls[id] || 0;
+    if (lvl >= e.maxLvl) return;
+    const cost = e.costs[lvl];
+    if (save.bankCash < cost) return;
+    sound.unlock();
+    sound.playCashRegister();
+    commitSave({
+      ...save,
+      bankCash: save.bankCash - cost,
+      empireLvls: { ...save.empireLvls, [id]: lvl + 1 },
+    });
+  };
+
+  const toggleAllAudio = () => {
+    sound.unlock();
+    const muteBoth = !(save.sfxMuted && save.musicMuted);
+    commitSave({ ...save, sfxMuted: muteBoth, musicMuted: muteBoth });
+  };
+
+  const startLevel = (id: number) => {
+    setResult(null);
+    setModal('none');
+    setMobileTab('swat');
+    engineRef.current?.startLevel(id);
+  };
+
+  const goHome = () => {
+    setResult(null);
+    setModal('none');
+    engineRef.current?.loadTitleScene();
+  };
+
+  const unlockedWeapons = WEAPON_ORDER.filter((id) => save.unlockedTools.includes(id));
+  const unlockedTraps = TRAP_ORDER.filter((id) => save.unlockedTools.includes(id));
+  const hasDome = save.unlockedTools.includes('dome');
+  const isPlaying = hud?.phase === 'playing';
+  const allMuted = save.sfxMuted && save.musicMuted;
+  const compactMobileSplit = unlockedWeapons.length + unlockedTraps.length + (hasDome ? 1 : 0) > 5;
+
+  const renderWeaponBtn = (id: WeaponId, idx: number) => {
+    if (!hud) return null;
+    const w = WEAPONS[id];
+    const active = hud.activeWeapon === id && !hud.selectedTrapToBuild;
+    const cd = hud.weaponCooldowns[id] || 0;
+    return (
+      <button
+        key={id}
+        onClick={() => engineRef.current?.selectWeapon(id)}
+        title={`${w.name} (${idx + 1})`}
+        className={`relative shrink-0 flex flex-col items-center justify-center rounded-2xl border-[2.5px] border-[#2B1810] w-[50px] h-[56px] sm:w-[62px] sm:h-[64px] ${id === 'spray' ? 'pb-1' : ''} transition-transform cursor-pointer overflow-hidden ${
+          active
+            ? 'bg-[#FFD166] -translate-y-1 shadow-[0_4px_0_#2B1810] ring-2 ring-[#FF4D6D]'
+            : 'bg-[#FFF9EE] hover:-translate-y-0.5 shadow-[0_3px_0_#2B1810]'
+        }`}
+      >
+        {/* Cooldown sweep */}
+        {cd > 0.02 && id !== 'spray' && (
+          <div
+            className="absolute inset-x-0 bottom-0 bg-[#2B1810]/35 pointer-events-none"
+            style={{ height: `${Math.round(cd * 100)}%` }}
+          />
+        )}
+        {/* Spray fuel bar */}
+        {id === 'spray' && (
+          <div className="absolute bottom-0 inset-x-0 h-1.5 bg-[#2B1810]/20">
+            <div
+              className="h-full bg-[#14B8A6] transition-[width] duration-75"
+              style={{ width: `${Math.round(hud.sprayFuel * 100)}%` }}
+            />
+          </div>
+        )}
+        <span className="hidden md:block absolute top-0.5 left-1.5 text-[9px] font-black text-[#6B4F3F]">
+          {idx + 1}
+        </span>
+        <ToolIcon id={id} className="w-8 h-8 sm:w-9 sm:h-9 relative z-10" />
+        <span className="font-display text-[9px] sm:text-[10px] font-bold leading-none mt-0.5 relative z-10">
+          {w.shortName}
+        </span>
+      </button>
+    );
+  };
+
+  const renderTrapBtn = (id: TrapId) => {
+    if (!hud) return null;
+    const t = TRAPS[id];
+    const selected = hud.selectedTrapToBuild === id;
+    const canAfford = hud.coins >= t.cost;
+    return (
+      <button
+        key={id}
+        disabled={!canAfford && !selected}
+        onClick={() => engineRef.current?.selectTrapToBuild(id)}
+        title={`${t.name} — ${t.cost} coins (${TRAP_HOTKEYS[id]})`}
+        className={`relative shrink-0 flex flex-col items-center justify-center rounded-2xl border-[2.5px] border-[#2B1810] w-[50px] h-[56px] sm:w-[62px] sm:h-[64px] transition-transform ${
+          selected
+            ? 'bg-[#4ADE80] -translate-y-1 shadow-[0_4px_0_#2B1810] ring-2 ring-[#15803D] cursor-pointer'
+            : canAfford
+            ? 'bg-white hover:-translate-y-0.5 shadow-[0_3px_0_#2B1810] cursor-pointer'
+            : 'bg-[#EAE2D6] opacity-55 grayscale-[0.4] shadow-[0_2px_0_#2B1810] cursor-not-allowed'
+        }`}
+      >
+        <span className="hidden md:block absolute top-0.5 left-1.5 text-[9px] font-black text-[#6B4F3F]">
+          {TRAP_HOTKEYS[id]}
+        </span>
+        <ToolIcon id={id} className="w-7 h-7 sm:w-8 sm:h-8" />
+        <span className="inline-flex items-center gap-0.5 font-display text-[10px] sm:text-[11px] font-bold leading-none mt-0.5">
+          <CoinIcon className="w-3 h-3" />
+          {t.cost}
+        </span>
+      </button>
+    );
+  };
+
+  const renderDomeBtn = () => {
+    if (!hud || !hasDome) return null;
+    const ready = hud.domeCooldown <= 0 && !hud.domeActive && hud.coins >= hud.domeCost;
+    return (
+      <button
+        disabled={!ready}
+        onClick={() => engineRef.current?.activateDome()}
+        title="Glass Dome (Space)"
+        className={`relative shrink-0 flex flex-col items-center justify-center rounded-2xl border-[2.5px] border-[#2B1810] w-[50px] h-[56px] sm:w-[62px] sm:h-[64px] overflow-hidden ${
+          hud.domeActive
+            ? 'bg-[#38BDF8] shadow-[0_4px_0_#2B1810]'
+            : ready
+            ? 'bg-[#CFFAFE] hover:-translate-y-0.5 shadow-[0_3px_0_#2B1810] cursor-pointer'
+            : 'bg-[#E2E8F0] opacity-60 shadow-[0_2px_0_#2B1810] cursor-not-allowed'
+        }`}
+      >
+        <ToolIcon id="dome" className="w-7 h-7 sm:w-8 sm:h-8" />
+        <span className="inline-flex items-center gap-0.5 font-display text-[10px] font-bold leading-none mt-0.5">
+          {hud.domeActive ? (
+            <>
+              <Shield className="w-3 h-3" /> ON
+            </>
+          ) : hud.domeCooldown > 0 ? (
+            `${Math.ceil(hud.domeCooldown)}s`
+          ) : (
+            <>
+              <CoinIcon className="w-3 h-3" />
+              {hud.domeCost}
+            </>
+          )}
+        </span>
+      </button>
+    );
+  };
+
+  return (
+    <div className="relative w-full h-full overflow-hidden select-none">
+      {/* Full-bleed 3D WebGL canvas */}
+      <div ref={mountRef} className="absolute inset-0 w-full h-full" />
+
+      {/* Fast GPU-transformed projected layer (cake % badges & comic meme callouts) */}
+      <div ref={fxRef} className="pointer-events-none absolute inset-0 overflow-hidden z-10" />
+
+      {/* Subtle screen-edge feedback: Cake bite flash & Sugar Rush golden glow */}
+      {isPlaying && hud.damageFlash > 0.02 && (
+        <div
+          className="pointer-events-none fixed inset-0 z-10"
+          style={{
+            boxShadow: `inset 0 0 85px rgba(239, 68, 68, ${(hud.damageFlash * 0.7).toFixed(2)})`,
+          }}
+        />
+      )}
+      {isPlaying && hud.sugarRush && (
+        <div className="pointer-events-none fixed inset-0 z-10 animate-rush-glow" />
+      )}
+
+      {/* Title screen sound toggle */}
+      {hud?.phase === 'title' && (
+        <button
+          onClick={toggleAllAudio}
+          aria-label="Toggle Sound"
+          className="sticker-btn-sm fixed top-3 right-3 sm:top-5 sm:right-5 z-30 rounded-xl bg-[#FFF9EE] p-2.5"
+        >
+          {allMuted ? <VolumeX className="w-5 h-5" /> : <Volume2 className="w-5 h-5" />}
+        </button>
+      )}
+
+      {/* TITLE OVERLAY */}
+      {hud?.phase === 'title' && modal === 'none' && (
+        <TitleOverlay
+          save={save}
+          onPlay={() => startLevel(save.unlockedLevel)}
+          onOpenLevels={() => {
+            sound.unlock();
+            sound.playUi();
+            setModal('levels');
+          }}
+          onOpenShop={() => {
+            sound.unlock();
+            sound.playUi();
+            setModal('shop');
+          }}
+        />
+      )}
+
+      {/* ACTIVE GAMEPLAY HUD */}
+      {hud && (hud.phase === 'playing' || hud.phase === 'paused') && (
+        <>
+          {/* Top bar */}
+          <div className="pointer-events-none fixed top-0 inset-x-0 z-20 safe-top px-2.5 sm:px-4 pt-2 flex items-start justify-between gap-2">
+            {/* Left: Stage/Wave + Cake Freshness */}
+            <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+              <div className="sticker-pill rounded-2xl px-2.5 sm:px-3.5 py-1.5 flex items-center gap-1.5 font-display text-xs sm:text-sm font-bold">
+                <span className="text-[#FF4D6D]">
+                  {hud.endless ? 'ENDLESS' : `LV.${hud.levelId}`}
+                </span>
+                <span className="opacity-35">•</span>
+                <span>
+                  {hud.endless ? `W${hud.wave}` : `${hud.wave}/${hud.totalWaves}`}
+                </span>
+              </div>
+
+              <div className="sticker-pill rounded-2xl px-2 sm:px-3 py-1 flex items-center gap-1.5 sm:gap-2">
+                <MoodFaceIcon mood={hud.worstMood} className="w-6 h-6 sm:w-7 sm:h-7 shrink-0" />
+                <div className="w-16 sm:w-24 h-3 rounded-full bg-[#2B1810]/15 border-2 border-[#2B1810] overflow-hidden">
+                  <div
+                    className="h-full transition-all duration-150"
+                    style={{
+                      width: `${hud.totalHpPct}%`,
+                      backgroundColor:
+                        hud.totalHpPct > 60 ? '#22C55E' : hud.totalHpPct > 30 ? '#F59E0B' : '#EF4444',
+                    }}
+                  />
+                </div>
+                <span className="font-display text-xs sm:text-sm font-bold min-w-[32px] text-right">
+                  {hud.totalHpPct}%
+                </span>
+              </div>
+            </div>
+
+            {/* Right: Match Coins + Sound + Pause */}
+            <div className="pointer-events-auto flex items-center gap-1.5 sm:gap-2">
+              <div className="sticker-pill rounded-2xl px-2.5 sm:px-3.5 py-1.5 flex items-center gap-1.5 font-display text-sm sm:text-lg font-bold">
+                <CoinIcon className="w-5 h-5 sm:w-6 sm:h-6" />
+                <span>{hud.coins}</span>
+              </div>
+              <button
+                onClick={toggleAllAudio}
+                aria-label="Toggle Sound"
+                className="sticker-btn-sm rounded-xl bg-[#FFF9EE] p-2"
+              >
+                {allMuted ? <VolumeX className="w-4 h-4 sm:w-5 sm:h-5" /> : <Volume2 className="w-4 h-4 sm:w-5 sm:h-5" />}
+              </button>
+              <button
+                onClick={() => engineRef.current?.setPaused(true)}
+                aria-label="Pause"
+                className="sticker-btn-sm rounded-xl bg-[#FFF9EE] p-2"
+              >
+                <Pause className="w-4 h-4 sm:w-5 sm:h-5 fill-current" />
+              </button>
+            </div>
+          </div>
+
+          {/* Top-center dynamic slot: Boss HP / Prep Fight button / Combo */}
+          <div className="pointer-events-none fixed top-[96px] sm:top-3 left-1/2 -translate-x-1/2 z-20 flex flex-col items-center gap-1.5 w-[90vw] max-w-xs sm:max-w-sm">
+            {hud.boss && (
+              <div className="w-full rounded-2xl px-3.5 py-1.5 bg-[#2B1810]/95 border-[2.5px] border-[#FFD166] shadow-[0_4px_0_#1A0E09] text-[#FFF9EE]">
+                <div className="flex items-center justify-between font-display text-xs font-bold mb-1">
+                  <span className="inline-flex items-center gap-1 text-[#FFD166]">
+                    <Skull className="w-3.5 h-3.5" />
+                    {hud.boss.name}
+                  </span>
+                  <span>
+                    {hud.boss.hp}/{hud.boss.maxHp}
+                  </span>
+                </div>
+                <div className="w-full h-3 rounded-full bg-black/50 border border-[#FFF9EE]/40 overflow-hidden">
+                  <div
+                    className="h-full bg-gradient-to-r from-[#FF2E55] to-[#FB923C] transition-[width] duration-100"
+                    style={{ width: `${Math.max(2, (hud.boss.hp / hud.boss.maxHp) * 100)}%` }}
+                  />
+                </div>
+              </div>
+            )}
+
+            {hud.inPrep && (
+              <div className="pointer-events-auto flex items-center gap-2 mt-0.5">
+                <button
+                  onClick={() => engineRef.current?.triggerNextWaveEarly()}
+                  className="sticker-btn-sm animate-pulse-soft flex items-center gap-2 rounded-full bg-[#22C55E] px-4 sm:px-5 py-1.5 sm:py-2 font-display text-sm sm:text-base font-bold text-[#FFF9EE]"
+                >
+                  <Play className="w-4 h-4 fill-current" />
+                  <span className="text-stroke-xs">
+                    {hud.wave === 1 ? 'FIGHT!' : 'NEXT WAVE'} ({Math.ceil(hud.prepTimer)}s)
+                  </span>
+                  {hud.earlyBonus > 0 && (
+                    <span className="inline-flex items-center gap-0.5 rounded-full bg-[#FFD166] text-[#2B1810] border border-[#2B1810] px-2 py-0.5 text-xs">
+                      +{hud.earlyBonus}
+                    </span>
+                  )}
+                </button>
+
+                {hud.canRefrost && (
+                  <button
+                    disabled={hud.coins < hud.refrostCost}
+                    onClick={() => engineRef.current?.refrostCakes()}
+                    className="sticker-btn-sm flex items-center gap-1 rounded-full bg-[#FF8FAB] px-3 py-1.5 sm:py-2 font-display text-xs sm:text-sm font-bold text-[#2B1810]"
+                    title="Heal damaged cakes +28%"
+                  >
+                    <Heart className="w-4 h-4 fill-[#FF2E55] text-[#2B1810]" />
+                    <span>+28%</span>
+                    <CoinIcon className="w-3.5 h-3.5" />
+                    <span>{hud.refrostCost}</span>
+                  </button>
+                )}
+              </div>
+            )}
+
+            {!hud.inPrep && (hud.sugarRush || hud.combo >= 3) && (
+              <div
+                className={`rounded-full border-2 border-[#2B1810] px-3 py-0.5 font-display text-xs sm:text-sm font-bold shadow-[0_2px_0_#2B1810] flex items-center gap-1.5 ${
+                  hud.sugarRush ? 'bg-[#FACC15] text-[#2B1810] animate-pulse-soft' : 'bg-[#FFF9EE]/95 text-[#FF4D6D]'
+                }`}
+              >
+                <Zap className="w-3.5 h-3.5 fill-current" />
+                <span>{hud.sugarRush ? `SUGAR RUSH 2×!` : `${hud.combo}× COMBO`}</span>
+              </div>
+            )}
+          </div>
+
+          {/* Animated Wave / Boss / Rush banner */}
+          {hud.banner && (
+            <div
+              key={hud.banner.id}
+              className="pointer-events-none fixed left-1/2 top-[24%] z-20 animate-banner text-center whitespace-nowrap"
+            >
+              <div
+                className={`font-display text-3xl sm:text-5xl font-bold text-stroke-dark ${
+                  hud.banner.tone === 'boss'
+                    ? 'text-[#FF4D6D]'
+                    : hud.banner.tone === 'rush'
+                    ? 'text-[#FACC15]'
+                    : hud.banner.tone === 'interest'
+                    ? 'text-[#4ADE80]'
+                    : 'text-[#FFF9EE]'
+                }`}
+              >
+                {hud.banner.text}
+              </div>
+              {hud.banner.sub && (
+                <div className="inline-block mt-1 rounded-full bg-[#2B1810]/85 text-[#FFD166] font-display text-xs sm:text-sm font-bold px-3 py-0.5 tracking-wider">
+                  {hud.banner.sub}
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* Floating Selected Trap Upgrade / Sell Pill */}
+          {hud.selectedTrap && (
+            <div
+              className="fixed z-25 -translate-x-1/2 -translate-y-full pointer-events-auto"
+              style={{ left: hud.selectedTrap.screenX, top: hud.selectedTrap.screenY }}
+            >
+              <div className="sticker-panel rounded-2xl p-2 flex items-center gap-1.5 animate-pop-in">
+                <div className="px-1.5 text-left">
+                  <div className="font-display text-xs font-bold leading-tight whitespace-nowrap">
+                    {hud.selectedTrap.name}
+                  </div>
+                  <div className="text-[10px] font-black text-[#D97706]">
+                    TIER {hud.selectedTrap.tier}/3
+                  </div>
+                </div>
+                {hud.selectedTrap.upgradeCost !== null ? (
+                  <button
+                    disabled={hud.coins < hud.selectedTrap.upgradeCost}
+                    onClick={() => engineRef.current?.upgradeSelectedTrap()}
+                    className="sticker-btn-sm flex items-center gap-1 rounded-xl bg-[#22C55E] text-[#FFF9EE] px-2.5 py-1.5 font-display text-xs font-bold"
+                  >
+                    <ArrowUpCircle className="w-4 h-4" />
+                    <CoinIcon className="w-3.5 h-3.5" />
+                    <span>{hud.selectedTrap.upgradeCost}</span>
+                  </button>
+                ) : (
+                  <span className="rounded-xl bg-[#FEF08A] border-2 border-[#2B1810] px-2 py-1 font-display text-[10px] font-bold">
+                    MAX
+                  </span>
+                )}
+                <button
+                  onClick={() => engineRef.current?.sellSelectedTrap()}
+                  className="sticker-btn-sm flex items-center gap-0.5 rounded-xl bg-[#FEE2E2] text-[#B91C1C] px-2 py-1.5 font-display text-xs font-bold"
+                  title="Sell (75%)"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />+{hud.selectedTrap.sellValue}
+                </button>
+                <button
+                  onClick={() => engineRef.current?.clearSelection()}
+                  className="p-1 text-[#6B4F3F] hover:text-[#2B1810] cursor-pointer"
+                  aria-label="Close"
+                >
+                  <X className="w-4 h-4 stroke-[3]" />
+                </button>
+              </div>
+            </div>
+          )}
+
+          {/* Bottom Dock: Weapons + Traps + Dome */}
+          <div className="pointer-events-none fixed bottom-0 inset-x-0 z-20 safe-bottom px-2 sm:px-4 pb-2 flex flex-col items-center gap-1.5">
+            {/* Subtle 1-line contextual hint */}
+            {hud.hint && (
+              <div className="rounded-full bg-[#2B1810]/85 text-[#FFF9EE] font-display text-xs font-bold px-3.5 py-1 tracking-wide shadow-md">
+                {hud.hint}
+              </div>
+            )}
+
+            {/* Mobile compact tab switcher when many tools are unlocked */}
+            {compactMobileSplit && (
+              <div className="pointer-events-auto flex sm:hidden items-center gap-1.5">
+                <button
+                  onClick={() => {
+                    setMobileTab('swat');
+                    engineRef.current?.selectTrapToBuild(null);
+                  }}
+                  className={`sticker-btn-sm rounded-full px-3.5 py-0.5 font-display text-xs font-bold ${
+                    mobileTab === 'swat' && !hud.selectedTrapToBuild ? 'bg-[#FFD166]' : 'bg-[#FFF9EE]/90'
+                  }`}
+                >
+                  SWAT
+                </button>
+                <button
+                  onClick={() => setMobileTab('build')}
+                  className={`sticker-btn-sm rounded-full px-3.5 py-0.5 font-display text-xs font-bold ${
+                    mobileTab === 'build' || hud.selectedTrapToBuild ? 'bg-[#4ADE80]' : 'bg-[#FFF9EE]/90'
+                  }`}
+                >
+                  TRAPS ({unlockedTraps.length})
+                </button>
+              </div>
+            )}
+
+            {/* Desktop & small-kit unified dock */}
+            <div className="pointer-events-auto max-w-[97vw] overflow-x-auto no-scrollbar sticker-pill rounded-3xl px-3 pt-3 pb-2.5 flex items-center gap-1.5 sm:gap-2">
+              {/* Mobile split view */}
+              {compactMobileSplit ? (
+                <>
+                  <div className="flex sm:hidden items-center gap-1.5">
+                    {mobileTab === 'build' || hud.selectedTrapToBuild ? (
+                      <>
+                        {unlockedTraps.map(renderTrapBtn)}
+                        {renderDomeBtn()}
+                      </>
+                    ) : (
+                      <>
+                        {unlockedWeapons.map(renderWeaponBtn)}
+                        {renderDomeBtn()}
+                      </>
+                    )}
+                  </div>
+                  <div className="hidden sm:flex items-center gap-2">
+                    {unlockedWeapons.map(renderWeaponBtn)}
+                    <div className="w-[2.5px] h-10 rounded-full bg-[#2B1810]/25 mx-0.5 shrink-0" />
+                    {unlockedTraps.map(renderTrapBtn)}
+                    {hasDome && (
+                      <>
+                        <div className="w-[2.5px] h-10 rounded-full bg-[#2B1810]/25 mx-0.5 shrink-0" />
+                        {renderDomeBtn()}
+                      </>
+                    )}
+                  </div>
+                </>
+              ) : (
+                <>
+                  {unlockedWeapons.map(renderWeaponBtn)}
+                  <div className="w-[2.5px] h-9 sm:h-10 rounded-full bg-[#2B1810]/25 mx-0.5 shrink-0" />
+                  {unlockedTraps.map(renderTrapBtn)}
+                  {renderDomeBtn()}
+                </>
+              )}
+            </div>
+          </div>
+        </>
+      )}
+
+      {/* PAUSE MODAL */}
+      {hud?.phase === 'paused' && modal === 'none' && (
+        <PauseModal
+          save={save}
+          onResume={() => engineRef.current?.setPaused(false)}
+          onRestart={() => startLevel(hud.levelId)}
+          onOpenShop={() => setModal('shop')}
+          onOpenLevels={() => setModal('levels')}
+          onHome={goHome}
+          onToggleSfx={() => commitSave({ ...save, sfxMuted: !save.sfxMuted })}
+          onToggleMusic={() => commitSave({ ...save, musicMuted: !save.musicMuted })}
+          onResetSave={() => {
+            const fresh = platformBridge.clearSave();
+            commitSave(fresh);
+            goHome();
+          }}
+        />
+      )}
+
+      {/* VICTORY / DEFEAT MODAL */}
+      {result && (hud?.phase === 'victory' || hud?.phase === 'defeat') && modal === 'none' && (
+        <ResultModal
+          result={result}
+          save={save}
+          onNext={() => startLevel(result.levelId < 10 ? result.levelId + 1 : 11)}
+          onRetry={() => startLevel(result.levelId)}
+          onOpenShop={() => {
+            sound.playUi();
+            setModal('shop');
+          }}
+          onHome={goHome}
+        />
+      )}
+
+      {/* LEVEL SELECT */}
+      {modal === 'levels' && (
+        <LevelSelectModal
+          save={save}
+          onSelect={(id) => startLevel(id)}
+          onClose={() => setModal('none')}
+        />
+      )}
+
+      {/* BAKERY SHOP */}
+      {modal === 'shop' && (
+        <ShopModal
+          save={save}
+          onBuyWeapon={buyWeapon}
+          onBuyTrap={buyTrap}
+          onBuyDome={buyDome}
+          onBuyEmpire={buyEmpire}
+          onClose={() => setModal('none')}
+        />
+      )}
+    </div>
+  );
+}
+
+export default App;

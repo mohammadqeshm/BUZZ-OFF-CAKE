@@ -1,0 +1,322 @@
+export type WeaponId = 'swatter' | 'spray' | 'racket' | 'chancla' | 'golden';
+export type TrapId = 'glue' | 'fan' | 'zapper' | 'coil' | 'decoy' | 'vacuum';
+export type GadgetId = 'dome';
+export type ToolId = WeaponId | TrapId | GadgetId;
+export type EmpireUpgradeId = 'richStart' | 'interest' | 'bounty' | 'frosting' | 'sugarRush';
+
+export type BugKind =
+  | 'mosquito'
+  | 'fly'
+  | 'ant'
+  | 'fruitfly'
+  | 'wasp'
+  | 'beetle'
+  | 'roach'
+  | 'moth'
+  | 'hopper'
+  | 'stinkbug'
+  | 'golden';
+
+export type TreatKind =
+  | 'shortcake'
+  | 'cupcake_pink'
+  | 'cupcake_mint'
+  | 'donut_choco'
+  | 'donut_berry'
+  | 'berry_pie'
+  | 'birthday_cake'
+  | 'sundae'
+  | 'smores_cake'
+  | 'matcha_roll'
+  | 'mochi_trio'
+  | 'tiramisu'
+  | 'cheesecake'
+  | 'wedding_cake'
+  | 'macaron_tower';
+
+export type TreatMood =
+  | 'happy'
+  | 'nervous'
+  | 'worried'
+  | 'panic'
+  | 'crying'
+  | 'ouch'
+  | 'cheer'
+  | 'ko';
+
+export type ThemeId =
+  | 'kitchen'
+  | 'picnic'
+  | 'bakery'
+  | 'bbq'
+  | 'birthday'
+  | 'beach'
+  | 'campfire'
+  | 'matcha'
+  | 'rooftop'
+  | 'wedding';
+
+export type GamePhase =
+  | 'title'
+  | 'playing'
+  | 'paused'
+  | 'victory'
+  | 'defeat';
+
+export interface WeaponDef {
+  id: WeaponId;
+  name: string;
+  shortName: string;
+  tag: string;
+  unlockAfterLevel: number; // 0 = starter
+  color: string;
+  accent: string;
+  baseDamage: number;
+  damagePerLvl: number;
+  radius: number;
+  radiusPerLvl: number;
+  cooldown: number; // seconds (for spray: tick interval)
+  knockback: number;
+  armorPierce: boolean;
+  maxMetaLvl: number;
+  upgradeCosts: number[];
+}
+
+export interface TrapDef {
+  id: TrapId;
+  name: string;
+  shortName: string;
+  tag: string;
+  unlockAfterLevel: number; // 0 = starter
+  color: string;
+  accent: string;
+  cost: number;
+  upgradeCostsInMatch: [number, number]; // Tier 1->2, 2->3
+  range: number;
+  basePower: number; // dmg or pull/push/hp depending on trap
+  maxMetaLvl: number;
+  metaCosts: number[];
+}
+
+export interface GadgetDef {
+  id: GadgetId;
+  name: string;
+  shortName: string;
+  tag: string;
+  unlockAfterLevel: number;
+  color: string;
+  accent: string;
+  cost: number;
+  cooldown: number;
+  duration: number;
+  healPct: number;
+  maxMetaLvl: number;
+  metaCosts: number[];
+}
+
+export interface EmpireUpgradeDef {
+  id: EmpireUpgradeId;
+  name: string;
+  tag: string;
+  color: string;
+  maxLvl: number;
+  costs: number[];
+  formatValue: (lvl: number) => string;
+}
+
+export interface BugDef {
+  kind: BugKind;
+  name: string;
+  flying: boolean;
+  hp: number;
+  speed: number;
+  biteDamage: number;
+  biteInterval: number;
+  reward: number;
+  armor: number; // 0..0.65 damage reduction against non-piercing
+  radius: number;
+  scale: number;
+  splatColor: string;
+  lureWeight: number; // attraction to UV zapper
+}
+
+export interface BossDef {
+  name: string;
+  title: string;
+  baseKind: BugKind;
+  hp: number;
+  speed: number;
+  biteDamage: number;
+  reward: number;
+  scale: number;
+  armor: number;
+  accessory: 'crown' | 'helmet' | 'monocle' | 'sunglasses' | 'horn' | 'headband' | 'royal' | 'halo' | 'stinkcrown' | 'visor';
+  ability: 'dash' | 'summon' | 'boost' | 'hop' | 'empress';
+  summonKind?: BugKind;
+}
+
+export interface SpawnGroup {
+  kind: BugKind;
+  count: number;
+  interval: number;
+  delay: number;
+  edge?: 'top' | 'left' | 'right' | 'any';
+}
+
+export interface WaveDef {
+  groups: SpawnGroup[];
+  boss?: BossDef;
+  goldenChance?: number;
+}
+
+export interface TreatPlacement {
+  kind: TreatKind;
+  x: number;
+  z: number;
+  hp: number;
+  scale?: number;
+  label?: string;
+}
+
+export interface LevelTheme {
+  id: ThemeId;
+  bgTop: string;
+  bgBottom: string;
+  fogColor: string;
+  floorColor: string;
+  tableEdge: string;
+  ambientSky: string;
+  ambientGround: string;
+  ambientIntensity: number;
+  sunColor: string;
+  sunIntensity: number;
+  sunPos: [number, number, number];
+  rimColor: string;
+  accentHex: string;
+}
+
+export interface LevelConfig {
+  id: number; // 1..10 (11 = endless)
+  name: string;
+  subtitle: string;
+  theme: LevelTheme;
+  startCoins: number;
+  clearCash: number;
+  unlockTool?: ToolId;
+  treats: TreatPlacement[];
+  pads: [number, number][];
+  waves: WaveDef[];
+  hpScale: number;
+  speedScale: number;
+  endless?: boolean;
+}
+
+export interface SaveData {
+  unlockedLevel: number; // 1..10
+  endlessUnlocked: boolean;
+  endlessBestWave: number;
+  stars: Record<number, number>; // levelId -> 1..3
+  bankCash: number;
+  totalKills: number;
+  weaponLvls: Record<WeaponId, number>; // 1..max
+  trapLvls: Record<TrapId, number>; // 1..max
+  domeLvl: number; // 1..max
+  empireLvls: Record<EmpireUpgradeId, number>; // 0..max
+  unlockedTools: ToolId[];
+  sfxMuted: boolean;
+  musicMuted: boolean;
+}
+
+export interface SelectedTrapHud {
+  id: number;
+  trapId: TrapId;
+  name: string;
+  tier: number; // 1..3
+  upgradeCost: number | null;
+  sellValue: number;
+  screenX: number;
+  screenY: number;
+}
+
+export interface CakeBadgeHud {
+  id: number;
+  pct: number;
+  mood: TreatMood;
+  screenX: number;
+  screenY: number;
+  shielded: boolean;
+}
+
+export interface BossHud {
+  name: string;
+  title: string;
+  hp: number;
+  maxHp: number;
+}
+
+export interface BannerNotice {
+  id: number;
+  text: string;
+  sub?: string;
+  tone: 'wave' | 'boss' | 'rush' | 'info' | 'interest';
+}
+
+export interface HudSnapshot {
+  phase: GamePhase;
+  levelId: number;
+  levelName: string;
+  endless: boolean;
+  wave: number;
+  totalWaves: number;
+  inPrep: boolean;
+  prepTimer: number;
+  earlyBonus: number;
+  coins: number;
+  totalHpPct: number;
+  treatsAlive: number;
+  treatsTotal: number;
+  worstMood: TreatMood;
+  combo: number;
+  comboTimerPct: number;
+  sugarRush: boolean;
+  sugarRushPct: number;
+  activeWeapon: WeaponId;
+  selectedTrapToBuild: TrapId | null;
+  weaponCooldowns: Record<WeaponId, number>; // 0 = ready, 1 = full cd
+  sprayFuel: number; // 0..1
+  domeCooldown: number; // seconds left
+  domeActive: boolean;
+  domeCost: number;
+  refrostCost: number;
+  canRefrost: boolean;
+  boss: BossHud | null;
+  selectedTrap: SelectedTrapHud | null;
+  damageFlash: number; // 0..1
+  kills: number;
+  hint: string | null;
+  banner: BannerNotice | null;
+  trapCounts: number;
+  padCount: number;
+  bugsRemaining: number;
+}
+
+export interface LevelResult {
+  victory: boolean;
+  levelId: number;
+  levelName: string;
+  endless: boolean;
+  waveReached: number;
+  stars: number;
+  freshnessPct: number;
+  treatsAlive: number;
+  treatsTotal: number;
+  kills: number;
+  maxCombo: number;
+  cashFromKills: number;
+  cashFromFreshness: number;
+  cashFromLeftover: number;
+  cashFromBonus: number;
+  totalCashEarned: number;
+  newlyUnlocked: ToolId | null;
+  unlockedEndless: boolean;
+}
