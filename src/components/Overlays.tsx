@@ -19,6 +19,7 @@ import {
   DOME_GADGET,
   EMPIRE_ORDER,
   EMPIRE_UPGRADES,
+  ENDLESS_LEVEL_ID,
   getToolMeta,
   LEVELS,
   TRAP_ORDER,
@@ -53,7 +54,7 @@ export const TitleOverlay: React.FC<TitleProps> = ({ save, onPlay, onOpenLevels,
             </div>
             <div className="sticker-pill rounded-full px-3 py-1 flex items-center gap-1 font-display text-sm font-bold">
               <StarIcon filled className="w-4 h-4" />
-              <span>{totalStars}/30</span>
+              <span>{totalStars}/{LEVELS.length * 3}</span>
             </div>
           </div>
         ) : (
@@ -121,7 +122,7 @@ export const LevelSelectModal: React.FC<LevelSelectProps> = ({ save, onSelect, o
             <h2 className="font-display text-xl sm:text-2xl font-bold">STAGES</h2>
             <span className="ml-1 inline-flex items-center gap-1 rounded-full bg-[#FFF9EE] border-2 border-[#2B1810] px-2.5 py-0.5 font-display text-xs sm:text-sm font-bold">
               <StarIcon filled className="w-4 h-4" />
-              {totalStars}/30
+              {totalStars}/{LEVELS.length * 3}
             </span>
           </div>
           <button
@@ -191,7 +192,7 @@ export const LevelSelectModal: React.FC<LevelSelectProps> = ({ save, onSelect, o
           {/* Endless Frenzy bonus card */}
           <button
             disabled={!save.endlessUnlocked}
-            onClick={() => onSelect(11)}
+            onClick={() => onSelect(ENDLESS_LEVEL_ID)}
             className={`sticker-btn-sm col-span-2 sm:col-span-3 md:col-span-5 flex items-center justify-between rounded-2xl px-4 py-3 ${
               save.endlessUnlocked
                 ? 'bg-gradient-to-r from-[#FACC15] via-[#FB923C] to-[#FF4D6D] text-[#FFF9EE]'
@@ -213,7 +214,7 @@ export const LevelSelectModal: React.FC<LevelSelectProps> = ({ save, onSelect, o
                 <div className="text-xs font-extrabold opacity-90">
                   {save.endlessUnlocked
                     ? `Best: Wave ${save.endlessBestWave || 0} • Infinite swarm & bosses!`
-                    : 'Beat Stage 10 to unlock!'}
+                    : `Beat Stage ${LEVELS.length} to unlock!`}
                 </div>
               </div>
             </div>
@@ -624,12 +625,12 @@ export const ResultModal: React.FC<ResultProps> = ({
             </button>
           ) : (
             <button
-              onClick={result.victory && result.levelId === 10 ? onNext : onRetry}
+              onClick={result.victory && result.levelId === LEVELS.length ? onNext : onRetry}
               className="sticker-btn flex-[1.35] flex items-center justify-center gap-1.5 rounded-2xl bg-[#22C55E] py-3 font-display text-lg font-bold text-[#FFF9EE]"
             >
               <RotateCcw className="w-5 h-5 stroke-[3]" />
               <span className="text-stroke-xs">
-                {result.victory && result.levelId === 10 ? 'ENDLESS' : 'RETRY'}
+                {result.victory && result.levelId === LEVELS.length ? 'ENDLESS' : 'RETRY'}
               </span>
             </button>
           )}

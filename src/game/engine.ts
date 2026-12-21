@@ -3,6 +3,7 @@ import { sound } from './audio';
 import {
   BUGS,
   createEndlessConfig,
+  ENDLESS_LEVEL_ID,
   DOME_GADGET,
   generateEndlessWave,
   LEVELS,
@@ -468,7 +469,7 @@ export class BuzzOffEngine {
   public startLevel(levelId: number) {
     sound.unlock();
     sound.playUi();
-    const cfg = levelId === 11 ? createEndlessConfig() : LEVELS.find((l) => l.id === levelId) || LEVELS[0];
+    const cfg = levelId === ENDLESS_LEVEL_ID ? createEndlessConfig() : LEVELS.find((l) => l.id === levelId) || LEVELS[0];
     this.phase = 'playing';
     this.setupStage(cfg, false);
     this.waveIndex = 0;
@@ -2160,7 +2161,7 @@ export class BuzzOffEngine {
               for (const o of this.bugs) {
                 if (Math.hypot(o.x - b.x, o.z - b.z) < 3.8) o.hasteTimer = 3.2;
               }
-              this.spawnCallout('STINK BOOST!', b.x, 1.8, b.z, '#A3E635', 1.15);
+              this.spawnCallout(b.kind === 'stinkbug' ? 'STINK BOOST!' : 'TURBO BOOST!', b.x, 1.8, b.z, '#A3E635', 1.15);
             }
           }
         }

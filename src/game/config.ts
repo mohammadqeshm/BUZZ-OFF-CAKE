@@ -602,7 +602,77 @@ export const BOSSES: Record<number, BossDef> = {
     ability: 'empress',
     summonKind: 'wasp',
   },
+  // ───────── Stages 11-15 bosses ─────────
+  11: {
+    name: 'SANTA CLAWS',
+    title: 'Naughty List Legend',
+    baseKind: 'beetle',
+    hp: 3050,
+    speed: 1.0,
+    biteDamage: 34,
+    reward: 390,
+    scale: 2.6,
+    armor: 0.45,
+    accessory: 'santa',
+    ability: 'dash',
+  },
+  12: {
+    name: 'MADAME HEXFLY',
+    title: 'Witch of the Pumpkin Patch',
+    baseKind: 'fly',
+    hp: 3400,
+    speed: 1.3,
+    biteDamage: 32,
+    reward: 430,
+    scale: 2.55,
+    armor: 0.22,
+    accessory: 'witch',
+    ability: 'summon',
+    summonKind: 'moth',
+  },
+  13: {
+    name: 'THE GREAT BUGINI',
+    title: 'Ringmaster of Chaos',
+    baseKind: 'hopper',
+    hp: 3800,
+    speed: 1.5,
+    biteDamage: 35,
+    reward: 470,
+    scale: 2.6,
+    armor: 0.22,
+    accessory: 'ringmaster',
+    ability: 'hop',
+  },
+  14: {
+    name: 'COMMANDER ZERO-G',
+    title: 'Moon Base Menace',
+    baseKind: 'mosquito',
+    hp: 4250,
+    speed: 1.55,
+    biteDamage: 38,
+    reward: 520,
+    scale: 2.85,
+    armor: 0.3,
+    accessory: 'astro',
+    ability: 'boost',
+  },
+  15: {
+    name: 'KING BUZZILLION',
+    title: 'Sugar Emperor of the Swarm',
+    baseKind: 'beetle',
+    hp: 5600,
+    speed: 1.22,
+    biteDamage: 42,
+    reward: 800,
+    scale: 3.0,
+    armor: 0.38,
+    accessory: 'candycrown',
+    ability: 'empress',
+    summonKind: 'hopper',
+  },
 };
+
+export const BOSS_COUNT = Object.keys(BOSSES).length;
 
 // Reusable balanced pad layouts (strictly clear of treats & edges, TABLE_W=13.6, TABLE_D=9.4)
 const PADS_SINGLE_CENTER: [number, number][] = [
@@ -1274,13 +1344,469 @@ export const LEVELS: LevelConfig[] = [
       },
     ],
   },
+  // ═════════════ Stages 11-15 — the Extended Campaign ═════════════
+  {
+    id: 11,
+    name: 'Frosty Chalet',
+    subtitle: 'Yule Log & Gingerbread House',
+    theme: {
+      id: 'winter',
+      bgTop: '#DFF3FF',
+      bgBottom: '#B9DDF5',
+      fogColor: '#D6ECFA',
+      floorColor: '#F1F8FF',
+      tableEdge: '#6B4E3D',
+      ambientSky: '#EAF6FF',
+      ambientGround: '#9FB7CC',
+      ambientIntensity: 1.06,
+      sunColor: '#EAF4FF',
+      sunIntensity: 1.5,
+      sunPos: [-7, 13, 7],
+      rimColor: '#93C5FD',
+      accentHex: '#2563EB',
+    },
+    startCoins: 265,
+    clearCash: 540,
+    treats: [
+      { kind: 'yule_log', x: -2.6, z: 1.5, hp: 175, scale: 1.1 },
+      { kind: 'gingerbread_house', x: 2.6, z: 1.5, hp: 175, scale: 1.1 },
+    ],
+    pads: [
+      [0, 0.95],
+      [0, -1.1],
+      [-2.3, -1.15],
+      [2.3, -1.15],
+      [-4.55, 0.95],
+      [4.55, 0.95],
+      [-4.7, -1.7],
+      [4.7, -1.7],
+      [-2.2, -3.0],
+      [2.2, -3.0],
+      [0, -3.1],
+    ],
+    hpScale: 1.98,
+    speedScale: 1.22,
+    waves: [
+      {
+        groups: [
+          { kind: 'ant', count: 10, interval: 0.8, delay: 0.2, edge: 'left' },
+          { kind: 'beetle', count: 5, interval: 1.8, delay: 2.0, edge: 'top' },
+          { kind: 'roach', count: 8, interval: 1.0, delay: 4.0, edge: 'any' },
+        ],
+      },
+      {
+        goldenChance: 0.85,
+        groups: [
+          { kind: 'stinkbug', count: 5, interval: 2.0, delay: 0.2, edge: 'top' },
+          { kind: 'fruitfly', count: 16, interval: 0.4, delay: 2.0, edge: 'any' },
+          { kind: 'hopper', count: 8, interval: 1.2, delay: 4.5, edge: 'any' },
+        ],
+      },
+      {
+        groups: [
+          { kind: 'moth', count: 9, interval: 1.1, delay: 0.2, edge: 'any' },
+          { kind: 'beetle', count: 7, interval: 1.6, delay: 1.8, edge: 'left' },
+          { kind: 'wasp', count: 8, interval: 1.2, delay: 4.0, edge: 'right' },
+        ],
+      },
+      {
+        goldenChance: 1.0,
+        groups: [
+          { kind: 'roach', count: 12, interval: 0.85, delay: 0.2, edge: 'any' },
+          { kind: 'stinkbug', count: 6, interval: 1.8, delay: 1.5, edge: 'top' },
+          { kind: 'ant', count: 14, interval: 0.6, delay: 3.5, edge: 'any' },
+        ],
+      },
+      {
+        boss: BOSSES[11],
+        groups: [
+          { kind: 'beetle', count: 6, interval: 2.3, delay: 1.2, edge: 'any' },
+          { kind: 'wasp', count: 8, interval: 1.4, delay: 3.0, edge: 'any' },
+          { kind: 'hopper', count: 8, interval: 1.3, delay: 5.5, edge: 'any' },
+          { kind: 'ant', count: 12, interval: 0.7, delay: 8.0, edge: 'left' },
+        ],
+      },
+    ],
+  },
+  {
+    id: 12,
+    name: 'Haunted Pumpkin Patch',
+    subtitle: 'Candy Apples & Pumpkin Pie',
+    theme: {
+      id: 'halloween',
+      bgTop: '#1B1033',
+      bgBottom: '#4A1D5C',
+      fogColor: '#3A1C4F',
+      floorColor: '#4A3A5C',
+      tableEdge: '#3B1F0E',
+      ambientSky: '#D4C5FF',
+      ambientGround: '#8B5CF6',
+      ambientIntensity: 1.12,
+      sunColor: '#FFB35C',
+      sunIntensity: 1.72,
+      sunPos: [6, 12, 8],
+      rimColor: '#A855F7',
+      accentHex: '#F97316',
+    },
+    startCoins: 280,
+    clearCash: 580,
+    treats: [
+      { kind: 'candy_apple', x: -3.5, z: 1.75, hp: 140, scale: 1.12 },
+      { kind: 'pumpkin_pie', x: 0, z: 1.95, hp: 215, scale: 1.1 },
+      { kind: 'candy_apple', x: 3.5, z: 1.75, hp: 140, scale: 1.12 },
+    ],
+    pads: [
+      [-1.75, 0.15],
+      [1.75, 0.15],
+      [0, -1.45],
+      [-3.6, -0.5],
+      [3.6, -0.5],
+      [-5.2, 0.9],
+      [5.2, 0.9],
+      [-2.4, -2.7],
+      [2.4, -2.7],
+      [-4.95, -2.2],
+      [4.95, -2.2],
+      [0, -3.1],
+    ],
+    hpScale: 2.08,
+    speedScale: 1.24,
+    waves: [
+      {
+        groups: [
+          { kind: 'moth', count: 10, interval: 1.0, delay: 0.2, edge: 'any' },
+          { kind: 'mosquito', count: 14, interval: 0.65, delay: 1.5, edge: 'top' },
+          { kind: 'hopper', count: 6, interval: 1.5, delay: 4.0, edge: 'any' },
+        ],
+      },
+      {
+        groups: [
+          { kind: 'hopper', count: 9, interval: 1.1, delay: 0.2, edge: 'left' },
+          { kind: 'wasp', count: 8, interval: 1.2, delay: 2.0, edge: 'top' },
+          { kind: 'stinkbug', count: 5, interval: 2.0, delay: 4.0, edge: 'any' },
+          { kind: 'fruitfly', count: 14, interval: 0.4, delay: 5.5, edge: 'right' },
+        ],
+      },
+      {
+        goldenChance: 0.9,
+        groups: [
+          { kind: 'moth', count: 12, interval: 0.9, delay: 0.2, edge: 'any' },
+          { kind: 'roach', count: 11, interval: 0.9, delay: 2.0, edge: 'any' },
+          { kind: 'beetle', count: 6, interval: 1.7, delay: 4.0, edge: 'top' },
+        ],
+      },
+      {
+        goldenChance: 1.0,
+        groups: [
+          { kind: 'wasp', count: 10, interval: 1.05, delay: 0.2, edge: 'any' },
+          { kind: 'mosquito', count: 18, interval: 0.5, delay: 2.0, edge: 'any' },
+          { kind: 'stinkbug', count: 6, interval: 1.8, delay: 3.5, edge: 'top' },
+          { kind: 'hopper', count: 8, interval: 1.2, delay: 5.5, edge: 'any' },
+        ],
+      },
+      {
+        boss: BOSSES[12],
+        groups: [
+          { kind: 'moth', count: 10, interval: 1.1, delay: 1.0, edge: 'any' },
+          { kind: 'hopper', count: 8, interval: 1.3, delay: 3.5, edge: 'any' },
+          { kind: 'wasp', count: 8, interval: 1.4, delay: 5.5, edge: 'any' },
+          { kind: 'stinkbug', count: 4, interval: 2.4, delay: 7.5, edge: 'top' },
+        ],
+      },
+    ],
+  },
+  {
+    id: 13,
+    name: 'Carnival Midway',
+    subtitle: 'Cotton Candy & Popcorn Stand',
+    theme: {
+      id: 'carnival',
+      bgTop: '#FF9EC4',
+      bgBottom: '#FFE08A',
+      fogColor: '#FFD7E4',
+      floorColor: '#F4C27A',
+      tableEdge: '#DC2626',
+      ambientSky: '#FFF1F5',
+      ambientGround: '#E8A07A',
+      ambientIntensity: 1.02,
+      sunColor: '#FFF4D6',
+      sunIntensity: 1.65,
+      sunPos: [8, 14, 7],
+      rimColor: '#FDE047',
+      accentHex: '#E11D48',
+    },
+    startCoins: 295,
+    clearCash: 620,
+    treats: [
+      { kind: 'cotton_candy', x: -4.35, z: 1.7, hp: 112, scale: 0.9 },
+      { kind: 'popcorn_bucket', x: -1.45, z: 1.85, hp: 118, scale: 0.9 },
+      { kind: 'popcorn_bucket', x: 1.45, z: 1.85, hp: 118, scale: 0.9 },
+      { kind: 'cotton_candy', x: 4.35, z: 1.7, hp: 112, scale: 0.9 },
+    ],
+    pads: [
+      [-4.4, -0.2],
+      [-1.45, -0.1],
+      [1.45, -0.1],
+      [4.4, -0.2],
+      [0, -1.7],
+      [-2.9, -1.9],
+      [2.9, -1.9],
+      [-5.1, -2.0],
+      [5.1, -2.0],
+      [-1.5, -3.1],
+      [1.5, -3.1],
+    ],
+    hpScale: 2.18,
+    speedScale: 1.26,
+    waves: [
+      {
+        groups: [
+          { kind: 'fruitfly', count: 22, interval: 0.32, delay: 0.2, edge: 'any' },
+          { kind: 'fly', count: 10, interval: 0.9, delay: 2.0, edge: 'top' },
+          { kind: 'ant', count: 10, interval: 0.7, delay: 4.0, edge: 'left' },
+        ],
+      },
+      {
+        groups: [
+          { kind: 'roach', count: 11, interval: 0.9, delay: 0.2, edge: 'any' },
+          { kind: 'hopper', count: 9, interval: 1.1, delay: 1.8, edge: 'any' },
+          { kind: 'fly', count: 12, interval: 0.8, delay: 4.0, edge: 'right' },
+        ],
+      },
+      {
+        goldenChance: 0.9,
+        groups: [
+          { kind: 'wasp', count: 10, interval: 1.05, delay: 0.2, edge: 'any' },
+          { kind: 'fruitfly', count: 20, interval: 0.34, delay: 1.5, edge: 'top' },
+          { kind: 'beetle', count: 7, interval: 1.6, delay: 3.5, edge: 'any' },
+        ],
+      },
+      {
+        groups: [
+          { kind: 'moth', count: 12, interval: 0.9, delay: 0.2, edge: 'any' },
+          { kind: 'hopper', count: 10, interval: 1.0, delay: 2.0, edge: 'left' },
+          { kind: 'roach', count: 10, interval: 0.9, delay: 3.5, edge: 'right' },
+          { kind: 'stinkbug', count: 5, interval: 2.0, delay: 5.5, edge: 'top' },
+        ],
+      },
+      {
+        goldenChance: 1.0,
+        groups: [
+          { kind: 'stinkbug', count: 7, interval: 1.6, delay: 0.2, edge: 'any' },
+          { kind: 'wasp', count: 12, interval: 0.95, delay: 1.5, edge: 'any' },
+          { kind: 'fruitfly', count: 24, interval: 0.3, delay: 3.0, edge: 'any' },
+          { kind: 'beetle', count: 6, interval: 1.7, delay: 5.0, edge: 'top' },
+        ],
+      },
+      {
+        boss: BOSSES[13],
+        groups: [
+          { kind: 'hopper', count: 10, interval: 1.1, delay: 1.0, edge: 'any' },
+          { kind: 'roach', count: 12, interval: 0.85, delay: 3.0, edge: 'any' },
+          { kind: 'wasp', count: 9, interval: 1.3, delay: 5.5, edge: 'any' },
+          { kind: 'moth', count: 8, interval: 1.3, delay: 8.0, edge: 'top' },
+        ],
+      },
+    ],
+  },
+  {
+    id: 14,
+    name: 'Moonbase Sweets',
+    subtitle: 'Galaxy Mirror Cake',
+    theme: {
+      id: 'space',
+      bgTop: '#0B1030',
+      bgBottom: '#2B1B5E',
+      fogColor: '#1F1B4D',
+      floorColor: '#222A55',
+      tableEdge: '#64748B',
+      ambientSky: '#C7D2FE',
+      ambientGround: '#6366F1',
+      ambientIntensity: 1.12,
+      sunColor: '#DDE7FF',
+      sunIntensity: 1.72,
+      sunPos: [-5, 14, 8],
+      rimColor: '#22D3EE',
+      accentHex: '#6366F1',
+    },
+    startCoins: 310,
+    clearCash: 670,
+    treats: [{ kind: 'galaxy_cake', x: 0, z: 1.5, hp: 330, scale: 1.32 }],
+    pads: [
+      [-2.5, 1.2],
+      [2.5, 1.2],
+      [-1.6, -0.9],
+      [1.6, -0.9],
+      [0, -2.5],
+      [-4.2, -0.3],
+      [4.2, -0.3],
+      [-4.0, -2.4],
+      [4.0, -2.4],
+      [-5.1, 1.9],
+      [5.1, 1.9],
+    ],
+    hpScale: 2.3,
+    speedScale: 1.28,
+    waves: [
+      {
+        groups: [
+          { kind: 'mosquito', count: 20, interval: 0.5, delay: 0.2, edge: 'any' },
+          { kind: 'moth', count: 10, interval: 1.0, delay: 2.0, edge: 'top' },
+          { kind: 'wasp', count: 7, interval: 1.4, delay: 4.0, edge: 'any' },
+        ],
+      },
+      {
+        groups: [
+          { kind: 'wasp', count: 11, interval: 1.0, delay: 0.2, edge: 'any' },
+          { kind: 'fly', count: 14, interval: 0.7, delay: 2.0, edge: 'any' },
+          { kind: 'stinkbug', count: 6, interval: 1.8, delay: 3.5, edge: 'top' },
+        ],
+      },
+      {
+        goldenChance: 0.95,
+        groups: [
+          { kind: 'beetle', count: 9, interval: 1.4, delay: 0.2, edge: 'any' },
+          { kind: 'roach', count: 14, interval: 0.75, delay: 1.5, edge: 'any' },
+          { kind: 'hopper', count: 10, interval: 1.0, delay: 4.0, edge: 'any' },
+        ],
+      },
+      {
+        groups: [
+          { kind: 'moth', count: 14, interval: 0.8, delay: 0.2, edge: 'any' },
+          { kind: 'fruitfly', count: 26, interval: 0.3, delay: 1.5, edge: 'any' },
+          { kind: 'wasp', count: 10, interval: 1.0, delay: 3.5, edge: 'top' },
+        ],
+      },
+      {
+        goldenChance: 1.0,
+        groups: [
+          { kind: 'stinkbug', count: 8, interval: 1.5, delay: 0.2, edge: 'any' },
+          { kind: 'beetle', count: 8, interval: 1.5, delay: 1.5, edge: 'top' },
+          { kind: 'roach', count: 14, interval: 0.7, delay: 3.2, edge: 'any' },
+          { kind: 'wasp', count: 10, interval: 1.0, delay: 5.5, edge: 'any' },
+        ],
+      },
+      {
+        boss: BOSSES[14],
+        groups: [
+          { kind: 'moth', count: 10, interval: 1.1, delay: 1.0, edge: 'any' },
+          { kind: 'wasp', count: 10, interval: 1.1, delay: 3.0, edge: 'any' },
+          { kind: 'hopper', count: 10, interval: 1.0, delay: 5.0, edge: 'any' },
+          { kind: 'stinkbug', count: 6, interval: 1.9, delay: 7.0, edge: 'top' },
+        ],
+      },
+    ],
+  },
+  {
+    id: 15,
+    name: 'Candy Kingdom',
+    subtitle: 'Rainbow Cake & Sugar Castle',
+    theme: {
+      id: 'candy',
+      bgTop: '#FFD1F0',
+      bgBottom: '#BDEBFF',
+      fogColor: '#F6D9F7',
+      floorColor: '#FDE2F3',
+      tableEdge: '#F472B6',
+      ambientSky: '#FFF0FB',
+      ambientGround: '#D8A0E8',
+      ambientIntensity: 1.06,
+      sunColor: '#FFF6FF',
+      sunIntensity: 1.6,
+      sunPos: [7, 14, 8],
+      rimColor: '#A5F3FC',
+      accentHex: '#C026D3',
+    },
+    startCoins: 340,
+    clearCash: 800,
+    treats: [
+      { kind: 'rainbow_cake', x: -3.7, z: 1.75, hp: 175, scale: 1.0 },
+      { kind: 'candy_castle', x: 0, z: 1.9, hp: 280, scale: 1.16 },
+      { kind: 'rainbow_cake', x: 3.7, z: 1.75, hp: 175, scale: 1.0 },
+    ],
+    pads: [
+      [-1.85, 0.2],
+      [1.85, 0.2],
+      [0, -1.35],
+      [-3.95, -0.55],
+      [3.95, -0.55],
+      [-5.2, 0.8],
+      [5.2, 0.8],
+      [-2.65, -2.55],
+      [2.65, -2.55],
+      [0, -3.1],
+      [-4.9, -2.4],
+      [4.9, -2.4],
+    ],
+    hpScale: 2.45,
+    speedScale: 1.3,
+    waves: [
+      {
+        groups: [
+          { kind: 'wasp', count: 12, interval: 0.95, delay: 0.2, edge: 'any' },
+          { kind: 'roach', count: 12, interval: 0.8, delay: 1.8, edge: 'any' },
+          { kind: 'beetle', count: 8, interval: 1.4, delay: 3.5, edge: 'top' },
+          { kind: 'fruitfly', count: 22, interval: 0.3, delay: 5.5, edge: 'any' },
+        ],
+      },
+      {
+        goldenChance: 0.9,
+        groups: [
+          { kind: 'hopper', count: 12, interval: 0.9, delay: 0.2, edge: 'any' },
+          { kind: 'stinkbug', count: 8, interval: 1.5, delay: 1.5, edge: 'any' },
+          { kind: 'moth', count: 12, interval: 0.85, delay: 3.5, edge: 'any' },
+          { kind: 'ant', count: 18, interval: 0.5, delay: 5.0, edge: 'left' },
+        ],
+      },
+      {
+        groups: [
+          { kind: 'beetle', count: 10, interval: 1.3, delay: 0.2, edge: 'any' },
+          { kind: 'wasp', count: 12, interval: 0.9, delay: 1.5, edge: 'any' },
+          { kind: 'roach', count: 14, interval: 0.7, delay: 3.2, edge: 'any' },
+          { kind: 'fly', count: 14, interval: 0.7, delay: 5.0, edge: 'right' },
+        ],
+      },
+      {
+        goldenChance: 1.0,
+        groups: [
+          { kind: 'stinkbug', count: 9, interval: 1.4, delay: 0.2, edge: 'any' },
+          { kind: 'hopper', count: 12, interval: 0.9, delay: 1.5, edge: 'any' },
+          { kind: 'moth', count: 14, interval: 0.8, delay: 3.0, edge: 'any' },
+          { kind: 'mosquito', count: 24, interval: 0.4, delay: 4.5, edge: 'top' },
+        ],
+      },
+      {
+        goldenChance: 1.0,
+        groups: [
+          { kind: 'wasp', count: 14, interval: 0.85, delay: 0.2, edge: 'any' },
+          { kind: 'beetle', count: 10, interval: 1.2, delay: 1.5, edge: 'any' },
+          { kind: 'roach', count: 16, interval: 0.65, delay: 3.0, edge: 'any' },
+          { kind: 'stinkbug', count: 8, interval: 1.4, delay: 4.5, edge: 'top' },
+          { kind: 'fruitfly', count: 28, interval: 0.28, delay: 6.0, edge: 'any' },
+        ],
+      },
+      {
+        boss: BOSSES[15],
+        groups: [
+          { kind: 'beetle', count: 8, interval: 1.8, delay: 1.0, edge: 'any' },
+          { kind: 'wasp', count: 12, interval: 1.0, delay: 3.0, edge: 'any' },
+          { kind: 'hopper', count: 12, interval: 0.95, delay: 5.0, edge: 'any' },
+          { kind: 'moth', count: 10, interval: 1.1, delay: 7.0, edge: 'top' },
+          { kind: 'roach', count: 12, interval: 0.8, delay: 9.0, edge: 'any' },
+        ],
+      },
+    ],
+  },
 ];
+
+/** Endless Frenzy always sits right after the last campaign stage. */
+export const ENDLESS_LEVEL_ID = LEVELS.length + 1;
 
 export function createEndlessConfig(): LevelConfig {
   const base = LEVELS[9];
   return {
     ...base,
-    id: 11,
+    id: ENDLESS_LEVEL_ID,
     name: 'Endless Frenzy',
     subtitle: 'Survive the Mega Swarm!',
     startCoins: 280,
@@ -1335,7 +1861,7 @@ export function generateEndlessWave(waveNum: number): WaveDef {
   ];
   let boss: BossDef | undefined;
   if (waveNum % 3 === 0) {
-    const idx = (((waveNum / 3 - 1) % 10) + 1);
+    const idx = (((waveNum / 3 - 1) % BOSS_COUNT) + 1);
     const tpl = BOSSES[idx];
     const mult = 1 + waveNum * 0.24;
     boss = {

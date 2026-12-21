@@ -24,6 +24,8 @@ import { sound } from './game/audio';
 import {
   DOME_GADGET,
   EMPIRE_UPGRADES,
+  ENDLESS_LEVEL_ID,
+  LEVELS,
   TRAP_ORDER,
   TRAPS,
   WEAPON_ORDER,
@@ -640,7 +642,7 @@ export function App() {
         <ResultModal
           result={result}
           save={save}
-          onNext={() => startLevel(result.levelId < 10 ? result.levelId + 1 : 11)}
+          onNext={() => startLevel(result.levelId < LEVELS.length ? result.levelId + 1 : ENDLESS_LEVEL_ID)}
           onRetry={() => startLevel(result.levelId)}
           onOpenShop={() => {
             sound.playUi();

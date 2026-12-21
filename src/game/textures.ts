@@ -190,6 +190,213 @@ export function createTableTexture(theme: ThemeId): THREE.CanvasTexture {
       }
       break;
     }
+    case 'winter': {
+      // Cozy Nordic knit tablecloth with snowflakes
+      ctx.fillStyle = '#F3F7FB';
+      ctx.fillRect(0, 0, 512, 512);
+      const bandY = [64, 256, 448];
+      bandY.forEach((by, bi) => {
+        ctx.fillStyle = bi === 1 ? 'rgba(30,64,120,0.55)' : 'rgba(192,57,43,0.55)';
+        ctx.fillRect(0, by - 40, 512, 80);
+        ctx.fillStyle = '#F3F7FB';
+        for (let x = 0; x < 512; x += 32) {
+          ctx.beginPath();
+          ctx.moveTo(x, by);
+          ctx.lineTo(x + 16, by - 16);
+          ctx.lineTo(x + 32, by);
+          ctx.lineTo(x + 16, by + 16);
+          ctx.closePath();
+          ctx.fill();
+        }
+      });
+      // Knitted rows
+      ctx.fillStyle = 'rgba(120,150,190,0.12)';
+      for (let y = 0; y < 512; y += 6) ctx.fillRect(0, y, 512, 2);
+      // Snowflakes
+      ctx.strokeStyle = 'rgba(100,150,210,0.55)';
+      ctx.lineWidth = 2;
+      for (let i = 0; i < 16; i++) {
+        const sx = rnd() * 512;
+        const sy = 130 + rnd() * 90 + (i % 2) * 120;
+        ctx.save();
+        ctx.translate(sx, sy);
+        for (let a = 0; a < 3; a++) {
+          ctx.rotate(Math.PI / 3);
+          ctx.beginPath();
+          ctx.moveTo(-9, 0);
+          ctx.lineTo(9, 0);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+      break;
+    }
+    case 'halloween': {
+      // Purple & pumpkin harlequin cloth with cobwebs
+      ctx.fillStyle = '#7C4DA8';
+      ctx.fillRect(0, 0, 512, 512);
+      const hs = 85;
+      for (let y = -hs; y < 512 + hs; y += hs) {
+        for (let x = -hs; x < 512 + hs; x += hs) {
+          const alt = (Math.round(x / hs) + Math.round(y / hs)) % 2 === 0;
+          ctx.fillStyle = alt ? 'rgba(249,115,22,0.62)' : 'rgba(43,16,66,0.32)';
+          ctx.beginPath();
+          ctx.moveTo(x, y - hs / 2);
+          ctx.lineTo(x + hs / 2, y);
+          ctx.lineTo(x, y + hs / 2);
+          ctx.lineTo(x - hs / 2, y);
+          ctx.closePath();
+          ctx.fill();
+        }
+      }
+      // Spider webs in a few spots
+      ctx.strokeStyle = 'rgba(255,255,255,0.42)';
+      ctx.lineWidth = 1.5;
+      const web = (cx: number, cy: number, r: number) => {
+        for (let a = 0; a < 8; a++) {
+          ctx.beginPath();
+          ctx.moveTo(cx, cy);
+          ctx.lineTo(cx + Math.cos((a * Math.PI) / 4) * r, cy + Math.sin((a * Math.PI) / 4) * r);
+          ctx.stroke();
+        }
+        for (let ring = 1; ring <= 4; ring++) {
+          ctx.beginPath();
+          for (let a = 0; a <= 8; a++) {
+            const rr = (r * ring) / 4 * (a % 2 ? 0.92 : 1);
+            const px = cx + Math.cos((a * Math.PI) / 4) * rr;
+            const py = cy + Math.sin((a * Math.PI) / 4) * rr;
+            if (a === 0) ctx.moveTo(px, py);
+            else ctx.lineTo(px, py);
+          }
+          ctx.stroke();
+        }
+      };
+      web(40, 40, 86);
+      web(470, 330, 100);
+      web(250, 480, 70);
+      break;
+    }
+    case 'carnival': {
+      // Big-top red & cream stripes with golden stars
+      const sw = 64;
+      for (let x = 0; x < 512; x += sw) {
+        ctx.fillStyle = (x / sw) % 2 === 0 ? '#F43F5E' : '#FFF7ED';
+        ctx.fillRect(x, 0, sw, 512);
+      }
+      ctx.fillStyle = 'rgba(0,0,0,0.05)';
+      for (let x = 0; x < 512; x += sw * 2) ctx.fillRect(x + sw - 3, 0, 3, 512);
+      // Golden stars
+      ctx.fillStyle = 'rgba(250,204,21,0.85)';
+      for (let i = 0; i < 14; i++) {
+        const cx = (i % 7) * 78 + 36;
+        const cy = Math.floor(i / 7) * 256 + 70 + (i % 2) * 110;
+        ctx.beginPath();
+        for (let k = 0; k < 10; k++) {
+          const rr = k % 2 === 0 ? 14 : 6;
+          const ang = (k * Math.PI) / 5 - Math.PI / 2;
+          const px = cx + Math.cos(ang) * rr;
+          const py = cy + Math.sin(ang) * rr;
+          if (k === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        }
+        ctx.closePath();
+        ctx.fill();
+      }
+      break;
+    }
+    case 'space': {
+      // Pale lunar-station deck plates with glowing cyan strips & hazard rims
+      ctx.fillStyle = '#C3CCE6';
+      ctx.fillRect(0, 0, 512, 512);
+      for (let y = 0; y < 512; y += 128) {
+        for (let x = 0; x < 512; x += 128) {
+          ctx.fillStyle = ((x + y) / 128) % 2 === 0 ? 'rgba(255,255,255,0.28)' : 'rgba(80,90,140,0.14)';
+          ctx.fillRect(x, y, 128, 128);
+          ctx.strokeStyle = 'rgba(60,70,120,0.55)';
+          ctx.lineWidth = 3;
+          ctx.strokeRect(x + 1.5, y + 1.5, 125, 125);
+          ctx.fillStyle = 'rgba(60,70,120,0.55)';
+          for (const [rx, ry] of [[12, 12], [116, 12], [12, 116], [116, 116]]) {
+            ctx.beginPath();
+            ctx.arc(x + rx, y + ry, 3.2, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+      }
+      // Cyan neon guide lines
+      ctx.fillStyle = 'rgba(34,211,238,0.75)';
+      ctx.fillRect(0, 62, 512, 4);
+      ctx.fillRect(0, 318, 512, 4);
+      ctx.fillStyle = 'rgba(34,211,238,0.28)';
+      ctx.fillRect(0, 58, 512, 12);
+      ctx.fillRect(0, 314, 512, 12);
+      // Hazard stripe patch
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(300, 420, 190, 36);
+      ctx.clip();
+      for (let i = -4; i < 14; i++) {
+        ctx.fillStyle = i % 2 === 0 ? '#FACC15' : '#1F2937';
+        ctx.beginPath();
+        ctx.moveTo(300 + i * 20, 456);
+        ctx.lineTo(320 + i * 20, 456);
+        ctx.lineTo(340 + i * 20, 420);
+        ctx.lineTo(320 + i * 20, 420);
+        ctx.closePath();
+        ctx.fill();
+      }
+      ctx.restore();
+      break;
+    }
+    case 'candy': {
+      // Pastel candy-land with peppermint swirls & sugar dots
+      ctx.fillStyle = '#FFE4F3';
+      ctx.fillRect(0, 0, 512, 512);
+      const checks = 8;
+      const cs = 512 / checks;
+      ctx.fillStyle = 'rgba(186,230,253,0.55)';
+      for (let y = 0; y < checks; y++) {
+        for (let x = 0; x < checks; x++) {
+          if ((x + y) % 2 === 0) ctx.fillRect(x * cs, y * cs, cs, cs);
+        }
+      }
+      const peppermint = (cx: number, cy: number, r: number, col: string) => {
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.fillStyle = '#FFFFFF';
+        ctx.beginPath();
+        ctx.arc(0, 0, r, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = col;
+        for (let k = 0; k < 8; k++) {
+          ctx.beginPath();
+          ctx.moveTo(0, 0);
+          ctx.arc(0, 0, r, (k * Math.PI) / 4, (k * Math.PI) / 4 + Math.PI / 8);
+          ctx.closePath();
+          ctx.fill();
+        }
+        ctx.strokeStyle = 'rgba(255,255,255,0.9)';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(0, 0, r * 0.55, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      };
+      peppermint(110, 120, 52, 'rgba(244,63,94,0.8)');
+      peppermint(390, 200, 44, 'rgba(34,197,94,0.75)');
+      peppermint(210, 390, 48, 'rgba(244,63,94,0.8)');
+      peppermint(450, 440, 36, 'rgba(168,85,247,0.7)');
+      const sugar = ['#F472B6', '#FDE047', '#4ADE80', '#60A5FA', '#C084FC'];
+      for (let i = 0; i < 60; i++) {
+        ctx.fillStyle = sugar[i % sugar.length];
+        ctx.globalAlpha = 0.7;
+        ctx.beginPath();
+        ctx.arc(rnd() * 512, rnd() * 512, 3 + rnd() * 3, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+      break;
+    }
   }
 
   const tex = new THREE.CanvasTexture(c);
@@ -198,6 +405,8 @@ export function createTableTexture(theme: ThemeId): THREE.CanvasTexture {
   tex.wrapT = THREE.RepeatWrapping;
   if (theme === 'picnic') tex.repeat.set(2.8, 2.0);
   else if (theme === 'wedding' || theme === 'rooftop' || theme === 'birthday') tex.repeat.set(2.2, 1.5);
+  else if (theme === 'winter' || theme === 'halloween' || theme === 'candy') tex.repeat.set(2.0, 1.4);
+  else if (theme === 'space') tex.repeat.set(1.6, 1.2);
   else tex.repeat.set(1.8, 1.3);
   tex.needsUpdate = true;
   return tex;
@@ -229,6 +438,73 @@ export function createFloorTexture(theme: ThemeId, baseHex: string): THREE.Canva
       ctx.arc(rnd() * 256, rnd() * 256, 1.5 + rnd() * 2.5, 0, Math.PI * 2);
       ctx.fill();
     }
+  } else if (theme === 'winter') {
+    // Fresh powder snow with soft blue shadows & sparkles
+    for (let i = 0; i < 90; i++) {
+      ctx.fillStyle = 'rgba(150,190,230,0.14)';
+      ctx.beginPath();
+      ctx.ellipse(rnd() * 256, rnd() * 256, 8 + rnd() * 14, 3 + rnd() * 4, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    for (let i = 0; i < 110; i++) {
+      ctx.fillStyle = 'rgba(255,255,255,0.8)';
+      ctx.fillRect(rnd() * 256, rnd() * 256, 2, 2);
+    }
+  } else if (theme === 'halloween') {
+    // Dark soil with scattered autumn leaves & straw
+    for (let i = 0; i < 140; i++) {
+      const warm = ['rgba(249,115,22,0.35)', 'rgba(234,179,8,0.3)', 'rgba(120,53,15,0.35)'];
+      ctx.fillStyle = warm[i % warm.length];
+      ctx.save();
+      ctx.translate(rnd() * 256, rnd() * 256);
+      ctx.rotate(rnd() * Math.PI);
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 3 + rnd() * 4, 1.5 + rnd() * 2, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+  } else if (theme === 'carnival') {
+    // Sawdust fairground with trampled confetti
+    for (let i = 0; i < 170; i++) {
+      ctx.fillStyle = i % 3 === 0 ? 'rgba(255,255,255,0.22)' : 'rgba(150,90,30,0.14)';
+      ctx.fillRect(rnd() * 256, rnd() * 256, 2 + rnd() * 3, 2 + rnd() * 3);
+    }
+    const conf = ['#F43F5E', '#FACC15', '#38BDF8', '#4ADE80'];
+    for (let i = 0; i < 26; i++) {
+      ctx.fillStyle = conf[i % conf.length];
+      ctx.globalAlpha = 0.55;
+      ctx.fillRect(rnd() * 256, rnd() * 256, 6, 3);
+    }
+    ctx.globalAlpha = 1;
+  } else if (theme === 'space') {
+    // Lunar regolith with craters
+    for (let i = 0; i < 26; i++) {
+      const cx = rnd() * 256;
+      const cy = rnd() * 256;
+      const r = 4 + rnd() * 14;
+      ctx.fillStyle = 'rgba(10,12,40,0.28)';
+      ctx.beginPath();
+      ctx.arc(cx, cy, r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(180,190,255,0.22)';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.arc(cx - 1, cy - 1, r, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+  } else if (theme === 'candy') {
+    // Sugar-sprinkle ground
+    const sc = ['#F472B6', '#FDE047', '#4ADE80', '#60A5FA', '#C084FC', '#FB923C'];
+    for (let i = 0; i < 120; i++) {
+      ctx.save();
+      ctx.translate(rnd() * 256, rnd() * 256);
+      ctx.rotate(rnd() * Math.PI);
+      ctx.fillStyle = sc[i % sc.length];
+      ctx.globalAlpha = 0.6;
+      ctx.fillRect(-4, -1.5, 8, 3);
+      ctx.restore();
+    }
+    ctx.globalAlpha = 1;
   } else {
     ctx.strokeStyle = 'rgba(255,255,255,0.12)';
     ctx.lineWidth = 2;

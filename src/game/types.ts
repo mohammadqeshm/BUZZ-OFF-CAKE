@@ -32,7 +32,17 @@ export type TreatKind =
   | 'tiramisu'
   | 'cheesecake'
   | 'wedding_cake'
-  | 'macaron_tower';
+  | 'macaron_tower'
+  // Stages 11-15
+  | 'yule_log'
+  | 'gingerbread_house'
+  | 'candy_apple'
+  | 'pumpkin_pie'
+  | 'cotton_candy'
+  | 'popcorn_bucket'
+  | 'galaxy_cake'
+  | 'rainbow_cake'
+  | 'candy_castle';
 
 export type TreatMood =
   | 'happy'
@@ -54,7 +64,13 @@ export type ThemeId =
   | 'campfire'
   | 'matcha'
   | 'rooftop'
-  | 'wedding';
+  | 'wedding'
+  // Stages 11-15
+  | 'winter'
+  | 'halloween'
+  | 'carnival'
+  | 'space'
+  | 'candy';
 
 export type GamePhase =
   | 'title'
@@ -150,7 +166,22 @@ export interface BossDef {
   reward: number;
   scale: number;
   armor: number;
-  accessory: 'crown' | 'helmet' | 'monocle' | 'sunglasses' | 'horn' | 'headband' | 'royal' | 'halo' | 'stinkcrown' | 'visor';
+  accessory:
+    | 'crown'
+    | 'helmet'
+    | 'monocle'
+    | 'sunglasses'
+    | 'horn'
+    | 'headband'
+    | 'royal'
+    | 'halo'
+    | 'stinkcrown'
+    | 'visor'
+    | 'santa'
+    | 'witch'
+    | 'ringmaster'
+    | 'astro'
+    | 'candycrown';
   ability: 'dash' | 'summon' | 'boost' | 'hop' | 'empress';
   summonKind?: BugKind;
 }
@@ -196,7 +227,7 @@ export interface LevelTheme {
 }
 
 export interface LevelConfig {
-  id: number; // 1..10 (11 = endless)
+  id: number; // 1..15 (16 = endless)
   name: string;
   subtitle: string;
   theme: LevelTheme;
@@ -212,7 +243,7 @@ export interface LevelConfig {
 }
 
 export interface SaveData {
-  unlockedLevel: number; // 1..10
+  unlockedLevel: number; // 1..15
   endlessUnlocked: boolean;
   endlessBestWave: number;
   stars: Record<number, number>; // levelId -> 1..3

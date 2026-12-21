@@ -1,0 +1,118 @@
+# 🍰 BUZZ OFF CAKE
+
+> **Guard the cakes. Squash the bugs. Save the party!**
+
+BUZZ OFF CAKE (a.k.a. *BUZZ OFF! — Cake Guard*) is a colourful 3D tower-defense / arcade-swatter game that runs entirely in the browser. Adorable (and very nervous) cakes sit on a table while swarms of mosquitoes, ants, wasps, beetles and other pests try to eat them. Swat, spray, zap and trap every last bug before your dessert is devoured!
+
+## ✨ Features
+
+- **15 handcrafted stages** – each with its own theme, cakes, table & scenery, bug mix and boss.
+- **15 unique bosses** with silly accessories and special abilities (dash, summon, hop, boost, empress rage…).
+- **Endless Frenzy** mode – unlocked after beating stage 15, with an infinite swarm and rotating bosses.
+- **5 weapons** – Fly Swatter, NOPE-X Spray, Zap Racket, La Chancla and the Golden Swatter.
+- **6 traps + 1 gadget** – Sticky Glue, Turbo Fan, UV Bug Lamp, Citronella Coil, Honey Decoy, Mini-Vac and the Glass Dome.
+- **Bakery shop & Empire upgrades** – spend the cash you earn on permanent upgrades.
+- **Combos & Sugar Rush fever**, golden bonus bugs, star ratings (1-3 ★ per stage).
+- Expressive cakes whose faces react to the danger around them 😰
+- Touch-friendly controls, procedural audio and auto-saving progress (localStorage).
+
+## 🗺️ Stages
+
+| #  | Stage                   | Cakes                          | Boss                |
+| -- | ----------------------- | ------------------------------ | ------------------- |
+| 1  | Sunny Kitchen           | Strawberry Shortcake           | Big Buzz            |
+| 2  | Park Picnic             | Twin Cupcakes                  | General Crumb       |
+| 3  | Paris Bakery            | Glazed Donuts                  | Baron von Fly       |
+| 4  | Backyard BBQ            | Grandma's Berry Pie            | Sting Daddy         |
+| 5  | Birthday Bash           | Trio Party Cakes               | Tanky Boi           |
+| 6  | Beach Boardwalk         | Tropical Sundaes               | El Cucaracho        |
+| 7  | Cozy Campfire           | Giant S'mores Cake             | Mothzilla           |
+| 8  | Matcha Café             | Matcha Roll & Mochi Trio       | Sensei Hop          |
+| 9  | Sunset Rooftop          | Tiramisu & Cheesecake          | Sir Stinks-a-Lot    |
+| 10 | Royal Wedding           | Grand Cake & Macarons          | Empress Buzzzilla   |
+| 11 | Frosty Chalet ❄️        | Yule Log & Gingerbread House   | Santa Claws         |
+| 12 | Haunted Pumpkin Patch 🎃 | Candy Apples & Pumpkin Pie     | Madame Hexfly       |
+| 13 | Carnival Midway 🎪      | Cotton Candy & Popcorn Stand   | The Great Bugini    |
+| 14 | Moonbase Sweets 🚀      | Galaxy Mirror Cake             | Commander Zero-G    |
+| 15 | Candy Kingdom 🍭        | Rainbow Cake & Sugar Castle    | King Buzzillion     |
+| ∞  | Endless Frenzy          | Survive the mega swarm!        | Rotating bosses     |
+
+## 🎮 How to play
+
+- **Tap / click** a bug to swat it with the selected weapon. Hold to sweep with the spray.
+- Pick a **trap** from the bottom bar, then tap a glowing **+ pad** to place it. Tap a placed trap to upgrade or sell it.
+- Keep your cakes' **freshness** high – lose all of them and it's game over.
+- Chain kills for **combos** and trigger **Sugar Rush** for double rewards.
+- Earn **stars** and **Bakery Cash**, then visit the **Shop** for permanent upgrades.
+
+### Keyboard shortcuts
+
+| Key                 | Action                                  |
+| ------------------- | --------------------------------------- |
+| `1` – `5`           | Select weapon                           |
+| `Q W E R T Y`       | Select trap (Glue, Fan, UV Lamp, Coil, Decoy, Vac) |
+
+## 🧰 Tech stack
+
+- [React 19](https://react.dev/) + [TypeScript](https://www.typescriptlang.org/)
+- [Vite 7](https://vitejs.dev/) (single-file production build via `vite-plugin-singlefile`)
+- [Three.js](https://threejs.org/) for the 3D scene
+- [Tailwind CSS 4](https://tailwindcss.com/) for UI styling
+- [lucide-react](https://lucide.dev/) icons
+
+## 🚀 Getting started
+
+```bash
+# 1. Install dependencies
+npm install
+
+# 2. Start the dev server
+npm run dev
+
+# 3. Build for production (outputs dist/index.html)
+npm run build
+
+# 4. Preview the production build
+npm run preview
+```
+
+## 📁 Project structure
+
+```
+├── index.html
+├── src/
+│   ├── main.tsx              # React entry
+│   ├── App.tsx               # HUD, input & screen flow
+│   ├── index.css             # Tailwind + sticker-style UI
+│   ├── components/
+│   │   ├── Overlays.tsx      # Title, level select, shop, pause & result screens
+│   │   └── ToolIcons.tsx     # SVG icons & brand logo
+│   ├── game/
+│   │   ├── config.ts         # Weapons, traps, bugs, bosses, levels & waves
+│   │   ├── types.ts          # Shared TypeScript types
+│   │   ├── engine.ts         # Game loop, spawning, combat & rendering
+│   │   ├── meshes.ts         # Procedural 3D models (cakes, bugs, traps, scenery)
+│   │   ├── textures.ts       # Canvas-generated textures & cake faces
+│   │   ├── audio.ts          # Procedural sound effects & music
+│   │   └── platform.ts       # Save/load & platform hooks
+│   └── utils/cn.ts
+```
+
+## ➕ Adding a new stage
+
+Stages are fully data-driven:
+
+1. Add any new `ThemeId` / `TreatKind` (and boss accessory) to `src/game/types.ts`.
+2. Create the treat model in `buildTreatVisual` and the scenery in `buildEnvironment` (`src/game/meshes.ts`).
+3. Add a table / floor texture for the theme in `src/game/textures.ts`.
+4. Add a boss to `BOSSES` and the stage itself to `LEVELS` in `src/game/config.ts`.
+
+The level-select screen, star counter, "Next stage" flow and Endless unlock all adapt to `LEVELS.length` automatically.
+
+## 💾 Save data
+
+Progress is stored in `localStorage` under the key `buzz_off_cake_guard_save_v1`. Saves from the original 10-stage version are migrated automatically.
+
+## 📜 License
+
+Personal project by [@mohammadqeshm](https://github.com/mohammadqeshm). All rights reserved unless stated otherwise.

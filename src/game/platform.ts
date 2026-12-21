@@ -1,4 +1,14 @@
-import { createDefaultSave, DOME_GADGET, EMPIRE_ORDER, EMPIRE_UPGRADES, TRAP_ORDER, TRAPS, WEAPON_ORDER, WEAPONS } from './config';
+import {
+  createDefaultSave,
+  DOME_GADGET,
+  EMPIRE_ORDER,
+  EMPIRE_UPGRADES,
+  LEVELS,
+  TRAP_ORDER,
+  TRAPS,
+  WEAPON_ORDER,
+  WEAPONS,
+} from './config';
 import { SaveData, ToolId } from './types';
 
 const SAVE_KEY = 'buzz_off_cake_guard_save_v1';
@@ -27,7 +37,7 @@ export const platformBridge = {
       const unlockedTools = Array.from(
         new Set<ToolId>(['swatter', 'glue', ...(Array.isArray(parsed.unlockedTools) ? parsed.unlockedTools : [])])
       );
-      return {
+      const merged: SaveData = {
         ...fallback,
         ...parsed,
         stars: { ...fallback.stars, ...(parsed.stars || {}) },
@@ -36,6 +46,12 @@ export const platformBridge = {
         empireLvls: { ...fallback.empireLvls, ...(parsed.empireLvls || {}) },
         unlockedTools,
       };
+      // Migration: the campaign used to end at stage 10. Players who had already
+      // beaten it (and unlocked Endless) now continue straight into stage 11.
+      const clearedLegacyFinale = merged.endlessUnlocked || (merged.stars[10] || 0) > 0;
+      if (clearedLegacyFinale && merged.unlockedLevel < 11) merged.unlockedLevel = 11;
+      merged.unlockedLevel = Math.min(Math.max(1, merged.unlockedLevel), LEVELS.length);
+      return merged;
     } catch {
       return fallback;
     }

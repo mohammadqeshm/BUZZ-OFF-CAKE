@@ -494,6 +494,464 @@ export function buildTreatVisual(kind: TreatKind, scale = 1): TreatVisual {
       faceW = 1.08;
       break;
     }
+    // ───────── Stage 11-15 treats ─────────
+    case 'yule_log': {
+      crumbColor = '#8B5A3C';
+      darkSurface = true;
+      const log = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.5, 1.75, 24), mat('#6B3E26', 0.5));
+      log.rotation.z = Math.PI / 2;
+      log.position.y = 0.55;
+      log.castShadow = true;
+      body.add(log);
+      // Bark-like frosting ridges
+      for (let i = 0; i < 5; i++) {
+        const ridge = new THREE.Mesh(new THREE.TorusGeometry(0.505, 0.035, 6, 24), mat('#4A2814', 0.7));
+        ridge.rotation.y = Math.PI / 2;
+        ridge.position.set(-0.7 + i * 0.35, 0.55, 0);
+        body.add(ridge);
+      }
+      // Sponge-spiral cut end
+      const endCap = new THREE.Mesh(new THREE.CircleGeometry(0.47, 24), mat('#F5DEB3', 0.4));
+      endCap.rotation.y = Math.PI / 2;
+      endCap.position.set(0.882, 0.55, 0);
+      body.add(endCap);
+      for (const r of [0.14, 0.27, 0.39]) {
+        const sp = new THREE.Mesh(new THREE.TorusGeometry(r, 0.022, 6, 24), mat('#6B3E26', 0.6));
+        sp.rotation.y = Math.PI / 2;
+        sp.position.set(0.886, 0.55, 0);
+        body.add(sp);
+      }
+      // Little branch stub
+      const stub = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.17, 0.34, 12), mat('#7B4A2D', 0.55));
+      stub.position.set(-0.32, 1.05, -0.12);
+      stub.castShadow = true;
+      body.add(stub);
+      const stubTop = new THREE.Mesh(new THREE.CircleGeometry(0.15, 12), mat('#F5DEB3', 0.4));
+      stubTop.rotation.x = -Math.PI / 2;
+      stubTop.position.set(-0.32, 1.222, -0.12);
+      body.add(stubTop);
+      garnishes.push(stub, stubTop);
+      // Powdered-sugar snow
+      for (const [sx, sz] of [[-0.6, 0.12], [-0.1, 0.18], [0.35, 0.1], [0.65, -0.05], [0.1, -0.12]] as const) {
+        const snow = new THREE.Mesh(new THREE.SphereGeometry(0.17, 10, 8), mat('#FFFFFF', 0.6));
+        snow.scale.set(1.2, 0.4, 1);
+        snow.position.set(sx, 1.03, sz);
+        body.add(snow);
+        garnishes.push(snow);
+      }
+      // Holly leaves & berries
+      for (const [lx, lr] of [[0.28, 0.7], [0.5, -0.6]] as const) {
+        const leaf = new THREE.Mesh(new THREE.SphereGeometry(0.13, 10, 8), mat('#15803D', 0.45));
+        leaf.scale.set(1.7, 0.25, 0.8);
+        leaf.position.set(lx, 1.1, 0.18);
+        leaf.rotation.y = lr;
+        body.add(leaf);
+        garnishes.push(leaf);
+      }
+      for (const bx of [0.34, 0.44, 0.39]) {
+        const berry = new THREE.Mesh(new THREE.SphereGeometry(0.06, 8, 8), mat('#DC2626', 0.2));
+        berry.position.set(bx, 1.14, 0.16 + (bx === 0.39 ? 0.07 : 0));
+        body.add(berry);
+        garnishes.push(berry);
+      }
+      // Meringue mushroom
+      const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.08, 0.2, 10), mat('#FFF7ED', 0.5));
+      stem.position.set(-0.62, 1.12, 0.2);
+      body.add(stem);
+      const cap = new THREE.Mesh(new THREE.SphereGeometry(0.14, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2), mat('#E8C9A8', 0.5));
+      cap.position.set(-0.62, 1.2, 0.2);
+      body.add(cap);
+      garnishes.push(stem, cap);
+      faceY = 0.64;
+      faceZ = 0.5;
+      faceW = 1.1;
+      faceTilt = -0.2;
+      break;
+    }
+    case 'gingerbread_house': {
+      crumbColor = '#B5651D';
+      const walls = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.82, 1.2), mat('#B8691F', 0.62));
+      walls.position.y = 0.41;
+      walls.castShadow = true;
+      body.add(walls);
+      const baseTrim = new THREE.Mesh(new THREE.BoxGeometry(1.56, 0.07, 1.26), mat('#FFFDF8', 0.4));
+      baseTrim.position.y = 0.04;
+      body.add(baseTrim);
+      // Gumdrops lining the eaves
+      const dropCols = ['#EF4444', '#22C55E', '#FACC15', '#3B82F6'];
+      let di = 0;
+      for (const ez of [-0.72, 0.72]) {
+        for (let k = 0; k < 5; k++) {
+          const gd = new THREE.Mesh(new THREE.SphereGeometry(0.075, 10, 8), mat(dropCols[di++ % dropCols.length], 0.25));
+          gd.position.set(-0.7 + k * 0.35, 0.83, ez);
+          body.add(gd);
+          garnishes.push(gd);
+        }
+      }
+      // Chimney with snow cap
+      const chimney = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.5, 0.22), mat('#8B4A1A', 0.6));
+      chimney.position.set(0.45, 1.35, -0.25);
+      chimney.castShadow = true;
+      body.add(chimney);
+      const chimCap = new THREE.Mesh(new THREE.SphereGeometry(0.17, 10, 8), mat('#FFFFFF', 0.5));
+      chimCap.scale.set(1, 0.42, 1);
+      chimCap.position.set(0.45, 1.62, -0.25);
+      body.add(chimCap);
+      garnishes.push(chimney, chimCap);
+      // Icing roof (triangular prism, flattened)
+      // Ridge runs left-to-right so the bright front slope faces the camera
+      const roof = new THREE.Group();
+      const roofMat = mat('#FFFDF8', 0.4, 0.05, { emissive: '#4A4A4A', side: THREE.DoubleSide });
+      const slopeAng = Math.atan2(0.5, 0.72);
+      for (const sgn of [1, -1]) {
+        const panel = new THREE.Mesh(new THREE.BoxGeometry(1.76, 0.07, 0.9), roofMat);
+        panel.rotation.x = sgn * slopeAng;
+        panel.position.set(0, 1.07, sgn * 0.36);
+        panel.castShadow = true;
+        roof.add(panel);
+      }
+      const gableShape = new THREE.Shape();
+      gableShape.moveTo(-0.7, 0);
+      gableShape.lineTo(0.7, 0);
+      gableShape.lineTo(0, 0.48);
+      gableShape.closePath();
+      for (const gx of [-0.84, 0.84]) {
+        const gable = new THREE.Mesh(new THREE.ShapeGeometry(gableShape), roofMat);
+        gable.rotation.y = Math.PI / 2;
+        gable.position.set(gx, 0.84, 0);
+        roof.add(gable);
+      }
+      body.add(roof);
+      // Candy ridge on roof peak
+      const ridge = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 1.8, 8), mat('#EF4444', 0.35));
+      ridge.rotation.z = Math.PI / 2;
+      ridge.position.y = 1.34;
+      body.add(ridge);
+      garnishes.push(ridge, roof);
+      faceY = 0.44;
+      faceZ = 0.6;
+      faceW = 1.1;
+      faceTilt = -0.15;
+      break;
+    }
+    case 'pumpkin_pie': {
+      crumbColor = '#F4A640';
+      const crust = new THREE.Mesh(new THREE.CylinderGeometry(0.97, 0.8, 0.56, 28), mat('#D9A25F', 0.55));
+      crust.position.y = 0.28;
+      crust.castShadow = true;
+      body.add(crust);
+      for (let i = 0; i < 16; i++) {
+        const a = (i / 16) * Math.PI * 2;
+        const fl = new THREE.Mesh(new THREE.SphereGeometry(0.075, 8, 8), mat('#D9A25F', 0.55));
+        fl.position.set(Math.cos(a) * 0.93, 0.56, Math.sin(a) * 0.93);
+        body.add(fl);
+      }
+      const filling = new THREE.Mesh(new THREE.CylinderGeometry(0.86, 0.86, 0.1, 28), mat('#F08A24', 0.3));
+      filling.position.y = 0.58;
+      body.add(filling);
+      const swirl = new THREE.Mesh(new THREE.TorusGeometry(0.5, 0.022, 6, 24), mat('#9A4B14', 0.6));
+      swirl.rotation.x = Math.PI / 2;
+      swirl.position.y = 0.64;
+      body.add(swirl);
+      addCreamPuffs(10, 0.7, 0.68, '#FFFFFF', 0.15);
+      // Mini pumpkin topper
+      const pk = new THREE.Group();
+      const pkBody = new THREE.Mesh(new THREE.SphereGeometry(0.25, 14, 12), mat('#F97316', 0.38));
+      pkBody.scale.set(1.18, 0.84, 1.18);
+      pkBody.castShadow = true;
+      pk.add(pkBody);
+      for (let i = 0; i < 4; i++) {
+        const rib = new THREE.Mesh(new THREE.TorusGeometry(0.22, 0.012, 6, 16), mat('#C2410C', 0.5));
+        rib.rotation.y = (i / 4) * Math.PI;
+        rib.scale.set(0.7, 0.9, 1);
+        pk.add(rib);
+      }
+      const pkStem = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.055, 0.15, 8), mat('#4D7C0F', 0.6));
+      pkStem.position.y = 0.22;
+      pk.add(pkStem);
+      pk.position.set(0, 0.86, 0);
+      body.add(pk);
+      garnishes.push(pk);
+      const pkLeaf = new THREE.Mesh(new THREE.SphereGeometry(0.1, 8, 6), mat('#22C55E', 0.45));
+      pkLeaf.scale.set(1.7, 0.22, 0.8);
+      pkLeaf.position.set(0.16, 1.08, 0);
+      pkLeaf.rotation.z = 0.5;
+      body.add(pkLeaf);
+      garnishes.push(pkLeaf);
+      faceY = 0.5;
+      faceZ = 0.93;
+      faceW = 1.2;
+      faceTilt = -0.4;
+      break;
+    }
+    case 'candy_apple': {
+      crumbColor = '#F7C6A0';
+      const puddle = new THREE.Mesh(new THREE.CylinderGeometry(0.78, 0.82, 0.06, 24), mat('#C2762B', 0.2));
+      puddle.position.y = 0.03;
+      body.add(puddle);
+      const apple = new THREE.Mesh(new THREE.SphereGeometry(0.66, 24, 18), mat('#E11D48', 0.12, 0.12));
+      apple.scale.set(1, 0.92, 1);
+      apple.position.y = 0.74;
+      apple.castShadow = true;
+      body.add(apple);
+      // Crushed-peanut coating on the bottom half
+      for (const [ring, ry, rr] of [[12, 0.36, 0.5], [8, 0.22, 0.34]] as const) {
+        for (let i = 0; i < ring; i++) {
+          const a = (i / ring) * Math.PI * 2 + ry * 3;
+          const nut = new THREE.Mesh(new THREE.DodecahedronGeometry(0.055, 0), mat('#A16207', 0.7));
+          nut.position.set(Math.cos(a) * rr, ry, Math.sin(a) * rr);
+          body.add(nut);
+          garnishes.push(nut);
+        }
+      }
+      const shine = new THREE.Mesh(new THREE.SphereGeometry(0.1, 10, 8), new THREE.MeshBasicMaterial({ color: '#FFFFFF', transparent: true, opacity: 0.6 }));
+      shine.scale.set(1, 0.55, 0.5);
+      shine.position.set(-0.29, 1.2, 0.33);
+      shine.rotation.set(0, 0.6, 0.5);
+      body.add(shine);
+      const stick = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 1.0, 8), mat('#D6A66B', 0.7));
+      stick.position.y = 1.2;
+      body.add(stick);
+      garnishes.push(stick);
+      const leaf = new THREE.Mesh(new THREE.SphereGeometry(0.12, 8, 6), mat('#22C55E', 0.45));
+      leaf.scale.set(1.7, 0.25, 0.8);
+      leaf.position.set(0.16, 1.4, 0);
+      leaf.rotation.z = 0.5;
+      body.add(leaf);
+      garnishes.push(leaf);
+      faceY = 0.78;
+      faceZ = 0.62;
+      faceW = 1.0;
+      break;
+    }
+    case 'cotton_candy': {
+      crumbColor = '#FBCFE8';
+      const holder = new THREE.Mesh(new THREE.ConeGeometry(0.36, 0.85, 18), mat('#FFFFFF', 0.5));
+      holder.rotation.x = Math.PI;
+      holder.position.y = 0.45;
+      holder.castShadow = true;
+      body.add(holder);
+      for (const hy of [0.3, 0.5, 0.7]) {
+        const rr = (0.36 * (hy - 0.025)) / 0.85;
+        const stripe = new THREE.Mesh(new THREE.TorusGeometry(rr, 0.03, 6, 18), mat('#EF4444', 0.4));
+        stripe.rotation.x = Math.PI / 2;
+        stripe.position.y = hy;
+        body.add(stripe);
+      }
+      const foot = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.34, 0.08, 16), mat('#FDE68A', 0.4));
+      foot.position.y = 0.04;
+      body.add(foot);
+      const fluffMain = new THREE.Mesh(new THREE.SphereGeometry(0.62, 20, 16), mat('#F9A8D4', 0.95));
+      fluffMain.scale.set(1, 0.92, 1);
+      fluffMain.position.y = 1.2;
+      fluffMain.castShadow = true;
+      body.add(fluffMain);
+      // Fuzzy tufts (skipping the face side)
+      const tuftCols = ['#F9A8D4', '#93C5FD', '#F472B6', '#C4B5FD'];
+      for (let i = 0; i < 22; i++) {
+        const t = (i + 0.5) / 22;
+        const phi = Math.acos(1 - 2 * t);
+        const th = i * 2.39996;
+        const tx = Math.sin(phi) * Math.cos(th);
+        const ty = Math.cos(phi);
+        const tz = Math.sin(phi) * Math.sin(th);
+        if (tz > 0.28 && Math.abs(ty) < 0.7) continue;
+        const tuft = new THREE.Mesh(new THREE.SphereGeometry(0.17, 10, 8), mat(tuftCols[i % tuftCols.length], 0.95));
+        tuft.position.set(tx * 0.6, 1.2 + ty * 0.55, tz * 0.6);
+        body.add(tuft);
+        garnishes.push(tuft);
+      }
+      faceY = 1.24;
+      faceZ = 0.6;
+      faceW = 0.98;
+      faceTilt = -0.2;
+      break;
+    }
+    case 'popcorn_bucket': {
+      crumbColor = '#FDE68A';
+      for (let i = 0; i < 8; i++) {
+        const slice = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.78, 0.58, 1.0, 4, 1, true, (i * Math.PI * 2) / 8, (Math.PI * 2) / 8),
+          mat(i % 2 === 0 ? '#EF4444' : '#FFFFFF', 0.45, 0.05, { side: THREE.DoubleSide })
+        );
+        slice.position.y = 0.5;
+        slice.castShadow = true;
+        body.add(slice);
+      }
+      const bucketBottom = new THREE.Mesh(new THREE.CylinderGeometry(0.58, 0.58, 0.04, 20), mat('#EF4444', 0.5));
+      bucketBottom.position.y = 0.02;
+      body.add(bucketBottom);
+      const bucketRim = new THREE.Mesh(new THREE.TorusGeometry(0.78, 0.05, 8, 24), mat('#FFFFFF', 0.4));
+      bucketRim.rotation.x = Math.PI / 2;
+      bucketRim.position.y = 1.0;
+      body.add(bucketRim);
+      const kernelCols = ['#FFF7D6', '#FDE68A', '#FFFBEA'];
+      for (let i = 0; i < 28; i++) {
+        const a = i * 2.39996;
+        const rr = 0.66 * Math.sqrt(i / 28);
+        const k = new THREE.Mesh(new THREE.IcosahedronGeometry(0.12 + (i % 3) * 0.035, 0), mat(kernelCols[i % 3], 0.7));
+        k.position.set(Math.cos(a) * rr, 1.04 + (1 - rr / 0.7) * 0.34 + (i % 4) * 0.03, Math.sin(a) * rr);
+        k.rotation.set(i, i * 2, i * 3);
+        k.castShadow = true;
+        body.add(k);
+        garnishes.push(k);
+      }
+      faceY = 0.55;
+      faceZ = 0.7;
+      faceW = 1.0;
+      faceTilt = -0.2;
+      break;
+    }
+    case 'galaxy_cake': {
+      crumbColor = '#6D28D9';
+      darkSurface = true;
+      const gt1 = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 0.92, 0.72, 30), mat('#3B1478', 0.1, 0.35));
+      gt1.position.y = 0.36;
+      gt1.castShadow = true;
+      body.add(gt1);
+      for (const [gy, gc] of [[0.18, '#22D3EE'], [0.58, '#F472B6']] as const) {
+        const band = new THREE.Mesh(new THREE.TorusGeometry(0.915, 0.03, 6, 30), mat(gc, 0.25, 0.2));
+        band.rotation.x = Math.PI / 2;
+        band.position.y = gy;
+        body.add(band);
+      }
+      const gt2 = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.64, 0.5, 26), mat('#1E1B6B', 0.1, 0.4));
+      gt2.position.y = 0.97;
+      gt2.castShadow = true;
+      body.add(gt2);
+      const gTop = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 0.6, 0.03, 26), mat('#4C1D95', 0.1, 0.45));
+      gTop.position.y = 1.23;
+      body.add(gTop);
+      // Twinkling gold star sprinkles
+      const starMat = new THREE.MeshBasicMaterial({ color: '#FDE047' });
+      for (let i = 0; i < 16; i++) {
+        const a = i * 2.39996;
+        const onUpper = i % 2 === 0;
+        const rr = onUpper ? 0.1 + ((i * 0.37) % 1) * 0.4 : 0.66 + ((i * 0.29) % 1) * 0.2;
+        const st = new THREE.Mesh(new THREE.OctahedronGeometry(0.05, 0), starMat);
+        st.position.set(Math.cos(a) * rr, onUpper ? 1.27 : 0.76, Math.sin(a) * rr);
+        st.rotation.set(i, i * 2, 0);
+        body.add(st);
+        garnishes.push(st);
+      }
+      // Ringed planet & moon topper
+      const planet = new THREE.Group();
+      const pBall = new THREE.Mesh(new THREE.SphereGeometry(0.2, 14, 12), mat('#F9A8D4', 0.3));
+      pBall.castShadow = true;
+      planet.add(pBall);
+      const pRing = new THREE.Mesh(new THREE.TorusGeometry(0.34, 0.03, 6, 24), mat('#FDE68A', 0.3, 0.3));
+      pRing.rotation.x = 1.2;
+      pRing.rotation.y = 0.3;
+      planet.add(pRing);
+      planet.position.set(0.22, 1.5, -0.05);
+      body.add(planet);
+      garnishes.push(planet);
+      const moon = new THREE.Mesh(new THREE.SphereGeometry(0.12, 12, 10), mat('#E5E7EB', 0.6));
+      moon.position.set(-0.3, 1.42, 0.08);
+      body.add(moon);
+      garnishes.push(moon);
+      faceY = 0.46;
+      faceZ = 0.9;
+      faceW = 1.22;
+      break;
+    }
+    case 'rainbow_cake': {
+      crumbColor = '#FDE68A';
+      const layerCols = ['#EF4444', '#FB923C', '#FACC15', '#22C55E', '#3B82F6', '#A855F7'];
+      layerCols.forEach((c, i) => {
+        const layer = new THREE.Mesh(new THREE.CylinderGeometry(0.84, 0.85, 0.17, 28), mat(c, 0.4));
+        layer.position.y = 0.085 + i * 0.17;
+        layer.castShadow = true;
+        body.add(layer);
+        if (i < layerCols.length - 1) {
+          const cream = new THREE.Mesh(new THREE.CylinderGeometry(0.855, 0.855, 0.03, 28), mat('#FFFDF8', 0.35));
+          cream.position.y = (i + 1) * 0.17;
+          body.add(cream);
+        }
+      });
+      const topFrost = new THREE.Mesh(new THREE.CylinderGeometry(0.86, 0.86, 0.08, 28), mat('#FFFFFF', 0.3));
+      topFrost.position.y = 1.06;
+      body.add(topFrost);
+      addCreamPuffs(9, 0.68, 1.15, '#FFFFFF', 0.14);
+      addSprinkles(12, 0.1, 0.5, 1.12);
+      // Mini rainbow arc topper
+      [['#EF4444', 0.3], ['#FACC15', 0.22], ['#3B82F6', 0.14]].forEach(([c, r]) => {
+        const arc = new THREE.Mesh(new THREE.TorusGeometry(r as number, 0.05, 8, 20, Math.PI), mat(c as string, 0.35));
+        arc.position.set(0, 1.1, -0.05);
+        body.add(arc);
+        garnishes.push(arc);
+      });
+      for (const cx of [-0.3, 0.3]) {
+        const cloud = new THREE.Mesh(new THREE.SphereGeometry(0.1, 10, 8), mat('#FFFFFF', 0.4));
+        cloud.scale.set(1.3, 0.8, 1);
+        cloud.position.set(cx, 1.12, -0.05);
+        body.add(cloud);
+        garnishes.push(cloud);
+      }
+      faceY = 0.52;
+      faceZ = 0.84;
+      faceW = 1.18;
+      break;
+    }
+    case 'candy_castle': {
+      crumbColor = '#FBCFE8';
+      const keepBase = new THREE.Mesh(new THREE.CylinderGeometry(0.88, 0.9, 0.9, 26), mat('#FBCFE8', 0.4));
+      keepBase.position.y = 0.45;
+      keepBase.castShadow = true;
+      body.add(keepBase);
+      const waferBand = new THREE.Mesh(new THREE.CylinderGeometry(0.905, 0.905, 0.1, 26), mat('#E5B67A', 0.6));
+      waferBand.position.y = 0.12;
+      body.add(waferBand);
+      const mintBand = new THREE.Mesh(new THREE.CylinderGeometry(0.905, 0.905, 0.1, 26), mat('#BBF7D0', 0.4));
+      mintBand.position.y = 0.8;
+      body.add(mintBand);
+      // Inner tall keep + waffle-cone roof + flag
+      const keep = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.5, 1.2, 20), mat('#F9A8D4', 0.4));
+      keep.position.set(0, 0.6, -0.1);
+      keep.castShadow = true;
+      body.add(keep);
+      const keepRoof = new THREE.Mesh(new THREE.ConeGeometry(0.55, 0.5, 18), mat('#C084FC', 0.35));
+      keepRoof.position.set(0, 1.45, -0.1);
+      keepRoof.castShadow = true;
+      body.add(keepRoof);
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, 0.32, 6), mat('#FFFFFF', 0.4));
+      pole.position.set(0, 1.85, -0.1);
+      body.add(pole);
+      const flag = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.15, 0.02), mat('#EF4444', 0.4));
+      flag.position.set(0.14, 1.93, -0.1);
+      body.add(flag);
+      garnishes.push(keepRoof, pole, flag);
+      // Four candy towers with waffle-cone roofs & gumdrop finials
+      const towerCols = ['#BAE6FD', '#FDE68A', '#BBF7D0', '#DDD6FE'];
+      const dropCols2 = ['#EF4444', '#22C55E', '#3B82F6', '#FACC15'];
+      ([[-0.7, 0.5], [0.7, 0.5], [-0.7, -0.5], [0.7, -0.5]] as const).forEach(([tx, tz], i) => {
+        const tw = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.24, 1.1, 16), mat(towerCols[i], 0.4));
+        tw.position.set(tx, 0.55, tz);
+        tw.castShadow = true;
+        body.add(tw);
+        const tr = new THREE.Mesh(new THREE.ConeGeometry(0.3, 0.42, 14), mat('#E8A957', 0.55));
+        tr.position.set(tx, 1.31, tz);
+        tr.castShadow = true;
+        body.add(tr);
+        const gd = new THREE.Mesh(new THREE.SphereGeometry(0.07, 10, 8), mat(dropCols2[i], 0.25));
+        gd.position.set(tx, 1.56, tz);
+        body.add(gd);
+        garnishes.push(tr, gd);
+      });
+      // Sugar battlements along the wall
+      for (let i = 0; i < 12; i++) {
+        const a = (i / 12) * Math.PI * 2 + 0.26;
+        const bt = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.14, 0.12), mat('#FFFFFF', 0.4));
+        bt.position.set(Math.cos(a) * 0.85, 0.97, Math.sin(a) * 0.85);
+        bt.rotation.y = -a + Math.PI / 2;
+        body.add(bt);
+        garnishes.push(bt);
+      }
+      faceY = 0.5;
+      faceZ = 0.88;
+      faceW = 1.2;
+      break;
+    }
   }
 
   // Scattered damage crumbs on the plate (hidden until bitten)
@@ -946,6 +1404,91 @@ export function buildBugVisual(
       const tail = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.08, 0.08), mat('#EF4444', 0.4));
       tail.position.set(0, -0.12, 0.1);
       acc.add(tail);
+    } else if (boss.accessory === 'santa') {
+      const hat = new THREE.Group();
+      const cone = new THREE.Mesh(new THREE.ConeGeometry(0.2, 0.44, 12), mat('#DC2626', 0.5));
+      cone.position.y = 0.2;
+      hat.add(cone);
+      const brim = new THREE.Mesh(new THREE.TorusGeometry(0.19, 0.06, 8, 16), mat('#FFFFFF', 0.7));
+      brim.rotation.x = Math.PI / 2;
+      hat.add(brim);
+      const pom = new THREE.Mesh(new THREE.SphereGeometry(0.075, 10, 8), mat('#FFFFFF', 0.7));
+      pom.position.set(0.1, 0.4, 0);
+      hat.add(pom);
+      hat.rotation.z = -0.28;
+      hat.position.set(0, -0.02, 0.08);
+      acc.add(hat);
+    } else if (boss.accessory === 'witch') {
+      const hat = new THREE.Group();
+      const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.31, 0.31, 0.03, 18), mat('#2E1065', 0.5));
+      hat.add(brim);
+      const cone = new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.55, 14), mat('#4C1D95', 0.5));
+      cone.position.y = 0.29;
+      cone.rotation.z = 0.12;
+      hat.add(cone);
+      const band = new THREE.Mesh(new THREE.CylinderGeometry(0.185, 0.2, 0.06, 14), mat('#FACC15', 0.3, 0.6));
+      band.position.y = 0.06;
+      hat.add(band);
+      hat.position.set(0, -0.02, 0.08);
+      acc.add(hat);
+    } else if (boss.accessory === 'ringmaster') {
+      const hat = new THREE.Group();
+      const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.27, 0.27, 0.03, 18), mat('#7F1D1D', 0.45));
+      hat.add(brim);
+      const crown = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.18, 0.34, 18), mat('#B91C1C', 0.45));
+      crown.position.y = 0.18;
+      hat.add(crown);
+      const band = new THREE.Mesh(new THREE.CylinderGeometry(0.182, 0.182, 0.06, 18), mat('#FACC15', 0.3, 0.6));
+      band.position.y = 0.06;
+      hat.add(band);
+      hat.position.set(0, -0.02, 0.08);
+      acc.add(hat);
+      const bow = new THREE.Group();
+      for (const s of [-1, 1]) {
+        const wing = new THREE.Mesh(new THREE.ConeGeometry(0.07, 0.14, 4), mat('#FACC15', 0.4));
+        wing.rotation.z = (s * Math.PI) / 2;
+        wing.position.x = s * 0.07;
+        bow.add(wing);
+      }
+      bow.position.set(0, -0.36, 0.34);
+      acc.add(bow);
+    } else if (boss.accessory === 'astro') {
+      const bubble = new THREE.Mesh(
+        new THREE.SphereGeometry(0.36, 18, 14),
+        new THREE.MeshPhysicalMaterial({
+          color: '#A5F3FC',
+          transparent: true,
+          opacity: 0.3,
+          roughness: 0.05,
+          metalness: 0.1,
+          depthWrite: false,
+        })
+      );
+      bubble.position.set(0, -0.2, 0.1);
+      acc.add(bubble);
+      const collar = new THREE.Mesh(new THREE.TorusGeometry(0.3, 0.045, 8, 18), mat('#E2E8F0', 0.3, 0.5));
+      collar.rotation.x = Math.PI / 2;
+      collar.position.set(0, -0.42, 0.1);
+      acc.add(collar);
+      const ant = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 0.2, 6), mat('#94A3B8', 0.3, 0.6));
+      ant.position.set(0.12, 0.24, 0.1);
+      acc.add(ant);
+      const antBall = new THREE.Mesh(new THREE.SphereGeometry(0.045, 8, 8), new THREE.MeshBasicMaterial({ color: '#F43F5E' }));
+      antBall.position.set(0.12, 0.36, 0.1);
+      acc.add(antBall);
+    } else if (boss.accessory === 'candycrown') {
+      const band = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.21, 0.18, 8), mat('#F472B6', 0.25, 0.2));
+      acc.add(band);
+      const gumCols = ['#EF4444', '#FACC15', '#22C55E', '#3B82F6', '#A855F7', '#FB923C'];
+      for (let i = 0; i < 6; i++) {
+        const a = (i / 6) * Math.PI * 2;
+        const gum = new THREE.Mesh(new THREE.SphereGeometry(0.058, 8, 8), mat(gumCols[i], 0.2));
+        gum.position.set(Math.cos(a) * 0.22, 0.13, Math.sin(a) * 0.22);
+        acc.add(gum);
+      }
+      const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.1, 0), mat('#67E8F9', 0.15, 0.4));
+      gem.position.set(0, 0.2, 0);
+      acc.add(gem);
     }
     body.add(acc);
 
@@ -1562,6 +2105,364 @@ export function buildEnvironment(theme: LevelTheme): EnvironmentVisual {
       pt.rotation.x = -Math.PI / 2;
       pt.position.set(-5.8 + i * 1.28, 0.02, 3.65 + (i % 3) * 0.22);
       group.add(pt);
+    }
+  } else if (theme.id === 'winter') {
+    // Snowman guarding the back-left corner + steaming cocoa on the right
+    const snow = mat('#FFFFFF', 0.7);
+    const sm = new THREE.Group();
+    const s1 = new THREE.Mesh(new THREE.SphereGeometry(0.46, 14, 12), snow);
+    s1.position.y = 0.44;
+    s1.castShadow = true;
+    sm.add(s1);
+    const s2 = new THREE.Mesh(new THREE.SphereGeometry(0.34, 14, 12), snow);
+    s2.position.y = 1.05;
+    s2.castShadow = true;
+    sm.add(s2);
+    const s3 = new THREE.Mesh(new THREE.SphereGeometry(0.24, 12, 10), snow);
+    s3.position.y = 1.52;
+    sm.add(s3);
+    const coal = mat('#1F2937', 0.5);
+    for (const ex of [-0.08, 0.08]) {
+      const eye = new THREE.Mesh(new THREE.SphereGeometry(0.03, 6, 6), coal);
+      eye.position.set(ex, 1.57, 0.21);
+      sm.add(eye);
+    }
+    const carrot = new THREE.Mesh(new THREE.ConeGeometry(0.04, 0.22, 8), mat('#F97316', 0.5));
+    carrot.rotation.x = Math.PI / 2;
+    carrot.position.set(0, 1.5, 0.3);
+    sm.add(carrot);
+    const scarf = new THREE.Mesh(new THREE.TorusGeometry(0.22, 0.06, 8, 16), mat('#DC2626', 0.6));
+    scarf.rotation.x = Math.PI / 2;
+    scarf.position.y = 1.3;
+    sm.add(scarf);
+    for (const by of [1.15, 1.02, 0.89]) {
+      const btn = new THREE.Mesh(new THREE.SphereGeometry(0.035, 6, 6), coal);
+      btn.position.set(0, by, Math.sqrt(0.34 * 0.34 - (by - 1.05) * (by - 1.05)));
+      sm.add(btn);
+    }
+    sm.position.set(-5.95, 0, -3.65);
+    sm.rotation.y = 0.35;
+    group.add(sm);
+    addMug(5.95, -3.7, '#DC2626', '#5C3317');
+    // Snow-laden pine trees beyond the table
+    const addPine = (x: number, z: number, s: number) => {
+      const t = new THREE.Group();
+      const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.3, 1.0, 8), mat('#5B3A1E', 0.8));
+      trunk.position.y = 0.5;
+      t.add(trunk);
+      [[1.5, 1.7, 1.2], [1.15, 1.5, 2.2], [0.8, 1.3, 3.1]].forEach(([r, h, y]) => {
+        const cone = new THREE.Mesh(new THREE.ConeGeometry(r, h, 10), mat('#2F7D4F', 0.7));
+        cone.position.y = y;
+        cone.castShadow = true;
+        t.add(cone);
+        const cap = new THREE.Mesh(new THREE.ConeGeometry(r * 0.82, h * 0.55, 10), mat('#FFFFFF', 0.6));
+        cap.position.y = y + h * 0.26;
+        t.add(cap);
+      });
+      t.scale.setScalar(s);
+      t.position.set(x, -1.85, z);
+      group.add(t);
+    };
+    addPine(-9.6, -4.5, 1.0);
+    addPine(-10.4, 0.8, 1.2);
+    addPine(9.8, -4.0, 1.1);
+    addPine(10.6, 1.2, 0.95);
+    addPine(-4.2, -8.2, 1.25);
+    addPine(5.4, -8.6, 1.1);
+    // Gently falling snowflakes
+    let seed = 7;
+    const rnd = () => {
+      seed = (seed * 16807) % 2147483647;
+      return (seed - 1) / 2147483646;
+    };
+    for (let i = 0; i < 28; i++) {
+      const fl = new THREE.Mesh(new THREE.SphereGeometry(0.055 + rnd() * 0.035, 6, 6), new THREE.MeshBasicMaterial({ color: '#FFFFFF' }));
+      fl.position.set(-9 + rnd() * 18, 1 + rnd() * 5, -7 + rnd() * 11);
+      group.add(fl);
+      floaters.push(fl);
+    }
+  } else if (theme.id === 'halloween') {
+    // Glowing jack-o'-lanterns on the back corners
+    const addJack = (x: number, z: number, s: number, rot: number) => {
+      const j = new THREE.Group();
+      const pk = new THREE.Mesh(new THREE.SphereGeometry(0.56, 16, 12), mat('#F97316', 0.4));
+      pk.scale.set(1.18, 0.86, 1.1);
+      pk.position.y = 0.52;
+      pk.castShadow = true;
+      j.add(pk);
+      for (let i = 0; i < 4; i++) {
+        const rib = new THREE.Mesh(new THREE.TorusGeometry(0.5, 0.018, 6, 20), mat('#C2410C', 0.5));
+        rib.rotation.y = (i / 4) * Math.PI;
+        rib.scale.set(0.8, 0.9, 1.1);
+        rib.position.y = 0.52;
+        j.add(rib);
+      }
+      const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.1, 0.22, 8), mat('#4D7C0F', 0.6));
+      stem.position.y = 1.02;
+      j.add(stem);
+      const glow = new THREE.MeshBasicMaterial({ color: '#FDE047' });
+      for (const ex of [-0.2, 0.2]) {
+        const eye = new THREE.Mesh(new THREE.ConeGeometry(0.1, 0.16, 3), glow);
+        eye.position.set(ex, 0.62, 0.6);
+        j.add(eye);
+      }
+      const mouth = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.09, 0.05), glow);
+      mouth.position.set(0, 0.34, 0.6);
+      j.add(mouth);
+      for (const tx of [-0.14, 0.14]) {
+        const tooth = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.09, 0.05), glow);
+        tooth.position.set(tx, 0.27, 0.6);
+        j.add(tooth);
+      }
+      j.scale.setScalar(s);
+      j.rotation.y = rot;
+      j.position.set(x, 0, z);
+      group.add(j);
+    };
+    addJack(-5.95, -3.7, 1.0, 0.35);
+    addJack(5.95, -3.7, 0.9, -0.3);
+    // Candy corn scatter
+    for (const [cx, cz, cr] of [[-5.1, 3.5, 0.4], [-4.6, 3.75, -0.5], [5.3, 3.6, 0.9]] as const) {
+      const cc = new THREE.Group();
+      const c1 = new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.22, 8), mat('#FFFFFF', 0.4));
+      c1.position.y = 0.33;
+      const c2 = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.18, 0.18, 8), mat('#FB923C', 0.4));
+      c2.position.y = 0.2;
+      const c3 = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.2, 0.16, 8), mat('#FACC15', 0.4));
+      c3.position.y = 0.08;
+      cc.add(c1, c2, c3);
+      cc.scale.setScalar(0.8);
+      cc.position.set(cx, 0, cz);
+      cc.rotation.set(0.0, cr, 0.0);
+      group.add(cc);
+    }
+    // Crooked tombstones beyond the table
+    for (const [tx, tz, tr] of [[-9.2, -3.2, 0.2], [-8.6, 2.4, -0.25], [9.3, -2.4, -0.2], [9.0, 3.0, 0.3], [-3.0, -7.4, 0.1], [4.2, -7.8, -0.15]] as const) {
+      const ts = new THREE.Group();
+      const slab = new THREE.Mesh(new THREE.BoxGeometry(1.2, 1.5, 0.35), mat('#A8A29E', 0.8));
+      slab.position.y = 0.75;
+      const topc = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 0.6, 0.35, 16), mat('#A8A29E', 0.8));
+      topc.rotation.x = Math.PI / 2;
+      topc.position.y = 1.5;
+      const cross = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.5, 0.05), mat('#57534E', 0.8));
+      cross.position.set(0, 0.95, 0.19);
+      const cross2 = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.1, 0.05), mat('#57534E', 0.8));
+      cross2.position.set(0, 1.08, 0.19);
+      ts.add(slab, topc, cross, cross2);
+      ts.position.set(tx, -1.85, tz);
+      ts.rotation.y = tr;
+      group.add(ts);
+    }
+    // Fluttering bats
+    const batMat = new THREE.MeshBasicMaterial({ color: '#1F1235', side: THREE.DoubleSide });
+    for (const [bx, by, bz] of [[-7.6, 3.4, -4.2], [7.8, 3.8, -3.6], [-2.4, 4.4, -7.2], [3.2, 3.9, -7.0]] as const) {
+      const bat = new THREE.Group();
+      const bb = new THREE.Mesh(new THREE.SphereGeometry(0.13, 8, 8), batMat);
+      bb.scale.set(1, 1, 1.4);
+      bat.add(bb);
+      for (const s of [-1, 1]) {
+        const wing = new THREE.Mesh(new THREE.CircleGeometry(0.34, 3), batMat);
+        wing.rotation.x = -Math.PI / 2;
+        wing.rotation.z = s * Math.PI / 2;
+        wing.position.set(s * 0.28, 0, 0);
+        bat.add(wing);
+      }
+      bat.position.set(bx, by, bz);
+      group.add(bat);
+      floaters.push(bat);
+    }
+  } else if (theme.id === 'carnival') {
+    // Striped tent poles with pennants at the back corners
+    for (const sx of [-1, 1]) {
+      const pole = new THREE.Group();
+      for (let i = 0; i < 6; i++) {
+        const seg = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.4, 8), mat(i % 2 === 0 ? '#F43F5E' : '#FFFFFF', 0.4));
+        seg.position.y = 0.2 + i * 0.4;
+        seg.castShadow = true;
+        pole.add(seg);
+      }
+      const flag = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.65, 3), mat(sx < 0 ? '#FACC15' : '#38BDF8', 0.45, 0, { side: THREE.DoubleSide }));
+      flag.rotation.z = -sx * Math.PI / 2;
+      flag.position.set(sx * -0.32, 2.15, 0);
+      pole.add(flag);
+      pole.position.set(sx * 6.05, 0, -3.75);
+      group.add(pole);
+    }
+    // Overhead string lights
+    const bulbCols = ['#FDE047', '#F472B6', '#38BDF8', '#4ADE80'];
+    for (let i = -4; i <= 4; i++) {
+      const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.17, 10, 10), new THREE.MeshBasicMaterial({ color: bulbCols[Math.abs(i) % bulbCols.length] }));
+      bulb.position.set(i * 1.9, 2.7 + Math.abs(i) * 0.1 - (i % 2 === 0 ? 0.14 : 0), -6.2);
+      group.add(bulb);
+      floaters.push(bulb);
+    }
+    // Miniature Ferris wheel in the distance
+    const wheel = new THREE.Group();
+    const rimW = new THREE.Mesh(new THREE.TorusGeometry(2.6, 0.09, 8, 36), mat('#F43F5E', 0.4));
+    wheel.add(rimW);
+    const rimIn = new THREE.Mesh(new THREE.TorusGeometry(1.3, 0.05, 8, 28), mat('#FACC15', 0.4));
+    wheel.add(rimIn);
+    const gondolaCols = ['#38BDF8', '#FACC15', '#4ADE80', '#F472B6'];
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2;
+      const spoke = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 5.2, 5), mat('#E5E7EB', 0.5));
+      spoke.rotation.z = a;
+      wheel.add(spoke);
+      const gon = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.45, 0.5), mat(gondolaCols[i % 4], 0.4));
+      gon.position.set(Math.cos(a) * 2.6, Math.sin(a) * 2.6 - 0.3, 0);
+      wheel.add(gon);
+    }
+    wheel.position.set(-9.6, 1.9, -8.2);
+    wheel.rotation.y = 0.35;
+    group.add(wheel);
+    for (const lx of [-0.9, 0.9]) {
+      const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.14, 4.4, 6), mat('#9CA3AF', 0.5));
+      leg.position.set(-9.6 + lx, 0.4, -8.2);
+      leg.rotation.z = -lx * 0.28;
+      group.add(leg);
+    }
+  } else if (theme.id === 'space') {
+    // Tiny rocket ship on the left, comms dish on the right
+    const rk = new THREE.Group();
+    const rBody = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.34, 1.3, 14), mat('#F8FAFC', 0.3, 0.3));
+    rBody.position.y = 0.95;
+    rBody.castShadow = true;
+    rk.add(rBody);
+    const rNose = new THREE.Mesh(new THREE.ConeGeometry(0.3, 0.55, 14), mat('#EF4444', 0.35));
+    rNose.position.y = 1.87;
+    rk.add(rNose);
+    const rWin = new THREE.Mesh(new THREE.SphereGeometry(0.13, 10, 10), mat('#38BDF8', 0.1, 0.5));
+    rWin.position.set(0, 1.1, 0.28);
+    rk.add(rWin);
+    for (let i = 0; i < 3; i++) {
+      const fin = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.5, 0.34), mat('#EF4444', 0.4));
+      const a = (i / 3) * Math.PI * 2;
+      fin.position.set(Math.sin(a) * 0.36, 0.52, Math.cos(a) * 0.36);
+      fin.rotation.y = a;
+      rk.add(fin);
+    }
+    const flame = new THREE.Mesh(new THREE.ConeGeometry(0.2, 0.5, 10), new THREE.MeshBasicMaterial({ color: '#FB923C' }));
+    flame.rotation.x = Math.PI;
+    flame.position.y = 0.05;
+    rk.add(flame);
+    floaters.push(flame);
+    rk.position.set(-5.95, 0, -3.7);
+    group.add(rk);
+    const dish = new THREE.Group();
+    const dishPole = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.09, 0.9, 8), mat('#94A3B8', 0.4, 0.5));
+    dishPole.position.y = 0.45;
+    dish.add(dishPole);
+    const bowl = new THREE.Mesh(
+      new THREE.SphereGeometry(0.55, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2),
+      mat('#E2E8F0', 0.3, 0.4, { side: THREE.DoubleSide })
+    );
+    bowl.rotation.x = -1.0;
+    bowl.position.y = 1.05;
+    dish.add(bowl);
+    const feed = new THREE.Mesh(new THREE.SphereGeometry(0.06, 8, 8), new THREE.MeshBasicMaterial({ color: '#22D3EE' }));
+    feed.position.set(0, 1.3, 0.42);
+    dish.add(feed);
+    floaters.push(feed);
+    dish.position.set(5.95, 0, -3.7);
+    group.add(dish);
+    // Distant ringed planet, blue moon & stars
+    const planetA = new THREE.Group();
+    const pa = new THREE.Mesh(new THREE.SphereGeometry(1.5, 20, 16), new THREE.MeshBasicMaterial({ color: '#F59E0B' }));
+    planetA.add(pa);
+    const paRing = new THREE.Mesh(new THREE.TorusGeometry(2.4, 0.12, 6, 36), new THREE.MeshBasicMaterial({ color: '#FDE68A' }));
+    paRing.rotation.x = 1.25;
+    planetA.add(paRing);
+    planetA.position.set(10.4, 1.8, -8.6);
+    group.add(planetA);
+    floaters.push(planetA);
+    const planetB = new THREE.Mesh(new THREE.SphereGeometry(1.0, 18, 14), new THREE.MeshBasicMaterial({ color: '#38BDF8' }));
+    planetB.position.set(-10.2, 2.6, -6.4);
+    group.add(planetB);
+    floaters.push(planetB);
+    let seedS = 11;
+    const rndS = () => {
+      seedS = (seedS * 16807) % 2147483647;
+      return (seedS - 1) / 2147483646;
+    };
+    for (let i = 0; i < 44; i++) {
+      const star = new THREE.Mesh(new THREE.SphereGeometry(0.045 + rndS() * 0.04, 5, 5), new THREE.MeshBasicMaterial({ color: i % 5 === 0 ? '#FDE68A' : '#FFFFFF' }));
+      star.position.set(-13 + rndS() * 26, 0.5 + rndS() * 6.5, -12 + rndS() * 8);
+      group.add(star);
+      if (i % 3 === 0) floaters.push(star);
+    }
+  } else if (theme.id === 'candy') {
+    // Giant lollipops planted around the table
+    const addLollipop = (x: number, z: number, h: number, colA: string, colB: string, tilt: number) => {
+      const l = new THREE.Group();
+      const stick = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, h, 8), mat('#FFFFFF', 0.5));
+      stick.position.y = h / 2;
+      l.add(stick);
+      const disc = new THREE.Mesh(new THREE.CylinderGeometry(1.0, 1.0, 0.22, 28), mat(colA, 0.3));
+      disc.rotation.x = Math.PI / 2;
+      disc.position.y = h + 0.8;
+      l.add(disc);
+      [0.82, 0.58, 0.34].forEach((r, i) => {
+        const ring = new THREE.Mesh(new THREE.TorusGeometry(r, 0.08, 6, 28), mat(i % 2 === 0 ? colB : '#FFFFFF', 0.3));
+        ring.position.set(0, h + 0.8, 0.12);
+        l.add(ring);
+      });
+      l.rotation.z = tilt;
+      l.position.set(x, -1.85, z);
+      group.add(l);
+    };
+    addLollipop(-9.0, -2.6, 2.6, '#F472B6', '#FFFFFF', 0.1);
+    addLollipop(9.4, -1.4, 3.0, '#38BDF8', '#FDE047', -0.12);
+    addLollipop(-7.4, -7.0, 3.4, '#A3E635', '#FACC15', 0.08);
+    addLollipop(7.2, -7.4, 3.0, '#C084FC', '#F472B6', -0.1);
+    // Gumdrop domes in the back corners
+    const gumCols = ['#EF4444', '#22C55E', '#FACC15', '#3B82F6'];
+    for (const sx of [-1, 1]) {
+      for (let i = 0; i < 3; i++) {
+        const gd = new THREE.Group();
+        const dome = new THREE.Mesh(
+          new THREE.SphereGeometry(0.38, 14, 10, 0, Math.PI * 2, 0, Math.PI / 2),
+          mat(gumCols[(i + (sx > 0 ? 1 : 0)) % 4], 0.22)
+        );
+        dome.castShadow = true;
+        gd.add(dome);
+        for (let k = 0; k < 8; k++) {
+          const crystal = new THREE.Mesh(new THREE.SphereGeometry(0.03, 4, 4), mat('#FFFFFF', 0.4));
+          const a = k * 2.4;
+          const rr = 0.12 + (k % 3) * 0.08;
+          crystal.position.set(Math.cos(a) * rr, 0.3 + (1 - rr) * 0.08, Math.sin(a) * rr);
+          gd.add(crystal);
+        }
+        gd.position.set(sx * (5.5 + i * 0.5), 0, -3.85 + (i % 2) * 0.55);
+        gd.scale.setScalar(0.95 - i * 0.1);
+        group.add(gd);
+      }
+    }
+    // Candy canes
+    const addCane = (x: number, z: number, rot: number) => {
+      const c = new THREE.Group();
+      for (let i = 0; i < 6; i++) {
+        const seg = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.2, 8), mat(i % 2 === 0 ? '#EF4444' : '#FFFFFF', 0.35));
+        seg.position.y = 0.1 + i * 0.2;
+        c.add(seg);
+      }
+      const hook = new THREE.Mesh(new THREE.TorusGeometry(0.2, 0.07, 8, 14, Math.PI), mat('#EF4444', 0.35));
+      hook.position.set(-0.2, 1.2, 0);
+      c.add(hook);
+      c.position.set(x, 0, z);
+      c.rotation.y = rot;
+      group.add(c);
+    };
+    addCane(-6.35, 3.3, 0.5);
+    addCane(6.4, 3.4, -0.6);
+    // Floating sugar sprinkles
+    const sprCols = ['#F472B6', '#FDE047', '#4ADE80', '#60A5FA', '#C084FC'];
+    for (let i = 0; i < 12; i++) {
+      const spr = new THREE.Mesh(new THREE.CapsuleGeometry(0.04, 0.16, 4, 6), new THREE.MeshBasicMaterial({ color: sprCols[i % 5] }));
+      const side = i % 2 === 0 ? -1 : 1;
+      spr.position.set(side * (7.8 + (i % 4) * 0.6), 1.2 + (i % 5) * 0.8, -5 + (i % 3) * 2.8);
+      spr.rotation.z = i;
+      group.add(spr);
+      floaters.push(spr);
     }
   }
 
