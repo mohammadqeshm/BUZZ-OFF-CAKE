@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { ThemeId, TreatMood } from './types';
 import { drawExtraFloor, drawExtraTable } from './texturesExtra';
+import { drawNewFloor, drawNewTable } from './texturesNew';
 
 function makeCanvas(w: number, h: number): [HTMLCanvasElement, CanvasRenderingContext2D] {
   const c = document.createElement('canvas');
@@ -400,7 +401,7 @@ export function createTableTexture(theme: ThemeId): THREE.CanvasTexture {
     }
     default: {
       // Stages 16-25 (see texturesExtra.ts)
-      drawExtraTable(theme, ctx, rnd, drawPlanks);
+      if (!drawExtraTable(theme, ctx, rnd, drawPlanks)) drawNewTable(theme, ctx, rnd, drawPlanks);
       break;
     }
   }
@@ -414,6 +415,8 @@ export function createTableTexture(theme: ThemeId): THREE.CanvasTexture {
   else if (theme === 'winter' || theme === 'halloween' || theme === 'candy') tex.repeat.set(2.0, 1.4);
   else if (theme === 'space') tex.repeat.set(1.6, 1.2);
   else if (theme === 'icecream' || theme === 'autumn' || theme === 'arcade') tex.repeat.set(2.0, 1.4);
+  else if (theme === 'toyshop' || theme === 'hive' || theme === 'lantern') tex.repeat.set(1.4, 1.0);
+  else if (theme === 'fairy' || theme === 'crystal') tex.repeat.set(1.8, 1.3);
   else tex.repeat.set(1.8, 1.3);
   tex.needsUpdate = true;
   return tex;
@@ -514,6 +517,8 @@ export function createFloorTexture(theme: ThemeId, baseHex: string): THREE.Canva
     ctx.globalAlpha = 1;
   } else if (drawExtraFloor(theme, ctx, rnd)) {
     // stages 16-25 ground drawn in texturesExtra.ts
+  } else if (drawNewFloor(theme, ctx, rnd)) {
+    // stages 26-30 ground drawn in texturesNew.ts
   } else {
     ctx.strokeStyle = 'rgba(255,255,255,0.12)';
     ctx.lineWidth = 2;

@@ -6,10 +6,11 @@ BUZZ OFF CAKE (a.k.a. *BUZZ OFF! — Cake Guard*) is a colourful 3D tower-defens
 
 ## ✨ Features
 
-- **25 handcrafted stages** – each with its own theme, cakes, table & scenery, bug mix and boss.
-- **25 unique bosses** – every boss is a completely different creature with its own 3D model (worm, snail, scorpion, spider, cobra, dragon…), silly accessories and special abilities (dash, summon, hop, boost, empress rage…).
+- **30 handcrafted stages** – each with its own theme, cakes, table & scenery, bug mix and boss.
+- **30 unique bosses** – every boss is a completely different creature with its own 3D model (worm, snail, scorpion, spider, cobra, dragon…), silly accessories and special abilities (dash, summon, hop, boost, empress rage…).
 - **Mini-bosses in the waves** – each stage's boss creature also marches in that stage's regular waves as a small, much weaker version.
 - **Endless Frenzy** mode – unlocked after beating stage 25, with an infinite swarm and rotating bosses.
+- **20 Powers** – stages 11-30 each unlock one brand-new, completely different special ability (Frost Blast, Cherry Bomb, Time Warp, Laser Lane, Sugar Vortex, Thunder Storm, Phoenix Candle, Royal Decree…). Use them from the side dock or with hotkeys; upgrade them in the shop.
 - **5 weapons** – Fly Swatter, NOPE-X Spray, Zap Racket, La Chancla and the Golden Swatter.
 - **6 traps + 1 gadget** – Sticky Glue, Turbo Fan, UV Bug Lamp, Citronella Coil, Honey Decoy, Mini-Vac and the Glass Dome.
 - **Bakery shop & Empire upgrades** – spend the cash you earn on permanent upgrades.
@@ -46,7 +47,11 @@ BUZZ OFF CAKE (a.k.a. *BUZZ OFF! — Cake Guard*) is a colourful 3D tower-defens
 | 23 | Neon Arcade 🕹️ | Pixel Cake & Soda Floats | Player Two (pixel invader) |
 | 24 | Volcano Forge 🌋 | Volcano Cake & Lava Cakes | Lord Embertail (lava salamander) |
 | 25 | Cloud Palace ☁️ | Angel Cake & Cloud Puffs | Nimbus the Cloud Wyrm (dragon) |
-| ∞ | Endless Frenzy | Survive the mega swarm! | Rotating bosses |
+| 26 | Fairy Mushroom Grove 🍄 | Mushroom Cake & Fairy Cupcake | Sir Hornsby (rhinoceros beetle) |
+| 27 | Toy Workshop 🧸 | Building-Block Cake & Teddy Cakes | Cogsworth Prime (wind-up robot) |
+| 28 | Lantern Night Market 🏮 | Mooncake Tower & Lantern Puddings | Madame Moonwing (bat) |
+| 29 | Crystal Cave 💎 | Geode Cake & Gem Tarts | Duke Digsby (mole) |
+| 30 | Golden Honeycomb Hive 🐝 | Hive Cake & Honey Pots | Queen Buzzabelle (queen bee) |
 
 ## 🎮 How to play
 
@@ -109,6 +114,9 @@ npm run preview
 │   │   ├── treatsExtra.ts    # Cakes for stages 16-25
 │   │   ├── envExtra.ts       # Scenery for stages 16-25
 │   │   ├── texturesExtra.ts  # Table & floor textures, stages 16-25
+│   │   ├── powers.ts         # The 20 unlockable Powers (stages 11-30)
+│   │   ├── creaturesC.ts     # Unique boss/mini creatures, stages 26-30
+│   │   ├── treatsNew.ts / envNew.ts / texturesNew.ts  # Cakes, scenery & textures, stages 26-30
 │   │   ├── textures.ts       # Canvas-generated textures & cake faces
 │   │   ├── audio.ts          # Procedural sound effects & music
 │   │   └── platform.ts       # Save/load & platform hooks

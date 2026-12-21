@@ -6,6 +6,7 @@ import {
   EmpireUpgradeId,
   GadgetDef,
   LevelConfig,
+  PowerId,
   SaveData,
   SpawnGroup,
   ToolId,
@@ -15,6 +16,7 @@ import {
   WeaponDef,
   WeaponId,
 } from './types';
+import { POWER_ORDER, POWERS } from './powers';
 
 export const TABLE_W = 13.6;
 export const TABLE_D = 9.4;
@@ -286,7 +288,7 @@ export function getToolMeta(id: ToolId): {
   tag: string;
   color: string;
   accent: string;
-  category: 'WEAPON' | 'TRAP' | 'GADGET';
+  category: 'WEAPON' | 'TRAP' | 'GADGET' | 'POWER';
 } {
   if (id in WEAPONS) {
     const w = WEAPONS[id as WeaponId];
@@ -295,6 +297,10 @@ export function getToolMeta(id: ToolId): {
   if (id in TRAPS) {
     const t = TRAPS[id as TrapId];
     return { ...t, category: 'TRAP' };
+  }
+  if (id in POWERS) {
+    const p = POWERS[id as PowerId];
+    return { ...p, category: 'POWER' };
   }
   return { ...DOME_GADGET, category: 'GADGET' };
 }
@@ -529,6 +535,11 @@ export const BUGS: Record<BugKind, BugDef> = {
   jellyfish: miniDef('jellyfish', 'Baby Jelly', 22, { speed: 1.45, splat: '#F9A8D4', flying: true, lure: 0.8, hp: 1.0 }),
   invader: miniDef('invader', 'Pixel Invader', 23, { speed: 1.95, splat: '#86EFAC', flying: true, hp: 1.0 }),
   salamander: miniDef('salamander', 'Ember Newt', 24, { speed: 2.05, splat: '#FDBA74', armor: 0.15, dmg: 1.2, hp: 1.05 }),
+  rhino: miniDef('rhino', 'Baby Rhino Beetle', 26, { speed: 1.6, splat: '#BEF264', armor: 0.4, hp: 1.2, radius: 0.54 }),
+  robot: miniDef('robot', 'Wind-Up Bot', 27, { speed: 1.9, splat: '#CBD5E1', armor: 0.3, dmg: 1.15, hp: 1.1 }),
+  bat: miniDef('bat', 'Little Bat', 28, { speed: 2.6, splat: '#C4B5FD', flying: true, lure: 1.0, hp: 0.95 }),
+  mole: miniDef('mole', 'Cave Mole', 29, { speed: 1.7, splat: '#D6A17A', armor: 0.35, dmg: 1.2, hp: 1.2, radius: 0.52 }),
+  queenbee: miniDef('queenbee', 'Royal Bee', 30, { speed: 2.4, splat: '#FDE047', flying: true, dmg: 1.25, hp: 1.1, scale: 0.95 }),
   dragon: miniDef('dragon', 'Baby Dragon', 25, { speed: 2.05, splat: '#DDD6FE', flying: true, armor: 0.2, dmg: 1.2, hp: 1.15, scale: 0.95 }),
 };
 
@@ -874,6 +885,74 @@ export const BOSSES: Record<number, BossDef> = {
     accessory: 'cloudcrown',
     ability: 'empress',
     summonKind: 'dragon',
+  },
+  26: {
+    name: 'SIR HORNSBY',
+    title: 'Champion of the Mushroom Grove',
+    baseKind: 'rhino',
+    hp: 14800,
+    speed: 1.3,
+    biteDamage: 66,
+    reward: 1700,
+    scale: 3.2,
+    armor: 0.5,
+    accessory: 'leafcrown',
+    ability: 'dash',
+  },
+  27: {
+    name: 'COGSWORTH PRIME',
+    title: 'Wind-Up Overlord of the Toy Box',
+    baseKind: 'robot',
+    hp: 16000,
+    speed: 1.35,
+    biteDamage: 69,
+    reward: 1800,
+    scale: 3.2,
+    armor: 0.5,
+    accessory: 'gearcap',
+    ability: 'summon',
+    summonKind: 'robot',
+  },
+  28: {
+    name: 'MADAME MOONWING',
+    title: 'Queen of the Lantern Night',
+    baseKind: 'bat',
+    hp: 17000,
+    speed: 1.5,
+    biteDamage: 72,
+    reward: 1900,
+    scale: 3.1,
+    armor: 0.4,
+    accessory: 'lanternhat',
+    ability: 'boost',
+  },
+  29: {
+    name: 'DUKE DIGSBY',
+    title: 'Tunnel King of the Crystal Cave',
+    baseKind: 'mole',
+    hp: 18200,
+    speed: 1.3,
+    biteDamage: 76,
+    reward: 2000,
+    scale: 3.2,
+    armor: 0.55,
+    accessory: 'minerhelmet',
+    ability: 'empress',
+    summonKind: 'mole',
+  },
+  30: {
+    name: 'QUEEN BUZZABELLE',
+    title: 'Empress of the Golden Hive',
+    baseKind: 'queenbee',
+    hp: 21000,
+    speed: 1.5,
+    biteDamage: 82,
+    reward: 2600,
+    scale: 3.4,
+    armor: 0.5,
+    accessory: 'queencrown',
+    ability: 'empress',
+    summonKind: 'queenbee',
   },
 };
 
@@ -2401,6 +2480,199 @@ export const LEVELS: LevelConfig[] = [
       bw(BOSSES[25], g('beetle', 12, 1.5, 1.0), g('wasp', 18, 0.9, 3.0), g('hopper', 16, 0.85, 5.0), g('moth', 14, 0.95, 7.0, 'top'), g('roach', 18, 0.65, 9.0)),
     ],
   },
+  {
+    id: 26,
+    name: 'Fairy Mushroom Grove',
+    subtitle: 'Mushroom Cake & Fairy Cupcake',
+    theme: {
+      id: 'fairy',
+      bgTop: '#C4B5FD',
+      bgBottom: '#5EEAD4',
+      fogColor: '#8FD3C2',
+      floorColor: '#2F6B4F',
+      tableEdge: '#6B4423',
+      ambientSky: '#EBDDFF',
+      ambientGround: '#2F7D5B',
+      ambientIntensity: 1.1,
+      sunColor: '#FDF4FF',
+      sunIntensity: 1.5,
+      sunPos: [-4, 14, 8],
+      rimColor: '#C4B5FD',
+      accentHex: '#A855F7',
+    },
+    startCoins: 580,
+    clearCash: 1650,
+    treats: [
+      { kind: 'fairy_cupcake', x: -2.45, z: 1.5, hp: 300, scale: 1.12 },
+      { kind: 'mushroom_cake', x: 2.45, z: 1.5, hp: 430, scale: 1.2 },
+    ],
+    pads: PADS_DUO,
+    hpScale: 3.8,
+    speedScale: 1.47,
+    waves: [
+      wv(0.85, g('wasp', 18, 0.76, 0.2), g('beetle', 12, 1.15, 1.5, 'top'), g('roach', 20, 0.55, 3.2), g('fruitfly', 30, 0.24, 5.0)),
+      wv(0.9, g('hopper', 17, 0.74, 0.2), g('stinkbug', 12, 1.2, 1.5), g('moth', 17, 0.74, 3.2), g('ant', 26, 0.38, 4.8, 'left')),
+      wv(1.0, g('beetle', 15, 1.05, 0.2), g('wasp', 19, 0.72, 1.2), g('roach', 22, 0.52, 3.0), g('fly', 20, 0.58, 4.8, 'right')),
+      wv(1.0, g('stinkbug', 14, 1.1, 0.2), g('hopper', 17, 0.72, 1.5), g('moth', 17, 0.72, 3.0), g('mosquito', 34, 0.25, 4.8, 'top')),
+      wv(1.0, g('wasp', 21, 0.7, 0.2), g('beetle', 15, 1.0, 1.2), g('roach', 24, 0.5, 3.0), g('stinkbug', 13, 1.1, 4.8), g('fruitfly', 36, 0.22, 6.5)),
+      bw(BOSSES[26], g('beetle', 13, 1.45, 1.0), g('wasp', 19, 0.88, 3.0), g('hopper', 17, 0.82, 5.0), g('moth', 15, 0.92, 7.0, 'top'), g('roach', 20, 0.62, 9.0)),
+    ],
+  },
+  {
+    id: 27,
+    name: 'Toy Workshop',
+    subtitle: 'Building-Block Cake & Teddy Cakes',
+    theme: {
+      id: 'toyshop',
+      bgTop: '#FDE68A',
+      bgBottom: '#F9A8D4',
+      fogColor: '#FBD0E2',
+      floorColor: '#3B82F6',
+      tableEdge: '#DC2626',
+      ambientSky: '#FFFFFF',
+      ambientGround: '#F59E0B',
+      ambientIntensity: 1.15,
+      sunColor: '#FFF7D6',
+      sunIntensity: 1.6,
+      sunPos: [5, 15, 8],
+      rimColor: '#FDE047',
+      accentHex: '#EF4444',
+    },
+    startCoins: 600,
+    clearCash: 1750,
+    treats: [
+      { kind: 'teddy_cake', x: -3.6, z: 1.75, hp: 250, scale: 1.06 },
+      { kind: 'block_cake', x: 0, z: 1.9, hp: 450, scale: 1.2 },
+      { kind: 'teddy_cake', x: 3.6, z: 1.75, hp: 250, scale: 1.06 },
+    ],
+    pads: PADS_TRIO,
+    hpScale: 3.95,
+    speedScale: 1.49,
+    waves: [
+      wv(0.85, g('roach', 22, 0.52, 0.2), g('wasp', 18, 0.74, 1.5), g('beetle', 13, 1.1, 3.2, 'top'), g('ant', 28, 0.36, 5.0, 'left')),
+      wv(0.9, g('hopper', 18, 0.7, 0.2), g('moth', 18, 0.72, 1.5), g('stinkbug', 13, 1.15, 3.2), g('fly', 20, 0.56, 4.8)),
+      wv(1.0, g('beetle', 16, 1.0, 0.2), g('wasp', 20, 0.7, 1.2), g('roach', 24, 0.5, 3.0), g('hopper', 18, 0.7, 4.8, 'right')),
+      wv(1.0, g('stinkbug', 15, 1.05, 0.2), g('mosquito', 36, 0.24, 1.2), g('moth', 18, 0.7, 3.0), g('beetle', 14, 1.0, 4.8, 'top')),
+      wv(1.0, g('wasp', 22, 0.68, 0.2), g('roach', 26, 0.48, 1.2), g('hopper', 19, 0.68, 3.0), g('stinkbug', 14, 1.05, 4.8), g('fruitfly', 38, 0.2, 6.5)),
+      bw(BOSSES[27], g('hopper', 17, 0.8, 1.0), g('wasp', 20, 0.85, 3.0), g('beetle', 14, 1.35, 5.0), g('roach', 22, 0.6, 7.0, 'top'), g('moth', 16, 0.88, 9.0)),
+    ],
+  },
+  {
+    id: 28,
+    name: 'Lantern Night Market',
+    subtitle: 'Mooncake Tower & Lantern Puddings',
+    theme: {
+      id: 'lantern',
+      bgTop: '#1E1B4B',
+      bgBottom: '#9F1239',
+      fogColor: '#3B1030',
+      floorColor: '#2A1220',
+      tableEdge: '#B91C1C',
+      ambientSky: '#FFD6A5',
+      ambientGround: '#8B1E3F',
+      ambientIntensity: 1.12,
+      sunColor: '#FFD9A0',
+      sunIntensity: 1.55,
+      sunPos: [-5, 14, 8],
+      rimColor: '#FB7185',
+      accentHex: '#DC2626',
+    },
+    startCoins: 620,
+    clearCash: 1850,
+    treats: [
+      { kind: 'lantern_cake', x: -3.6, z: 1.75, hp: 260, scale: 1.06 },
+      { kind: 'mooncake', x: 0, z: 1.9, hp: 470, scale: 1.2 },
+      { kind: 'lantern_cake', x: 3.6, z: 1.75, hp: 260, scale: 1.06 },
+    ],
+    pads: PADS_TRIO,
+    hpScale: 4.1,
+    speedScale: 1.51,
+    waves: [
+      wv(0.85, g('moth', 19, 0.7, 0.2), g('wasp', 19, 0.72, 1.5), g('roach', 24, 0.5, 3.2), g('beetle', 13, 1.1, 4.8, 'top')),
+      wv(0.9, g('mosquito', 36, 0.25, 0.2), g('hopper', 18, 0.7, 1.5), g('stinkbug', 14, 1.1, 3.2), g('fly', 20, 0.56, 4.8)),
+      wv(1.0, g('beetle', 16, 1.0, 0.2), g('moth', 19, 0.68, 1.2), g('wasp', 21, 0.68, 3.0), g('roach', 26, 0.48, 4.8, 'left')),
+      wv(1.0, g('stinkbug', 15, 1.05, 0.2), g('hopper', 19, 0.68, 1.5), g('mosquito', 38, 0.22, 3.0, 'top'), g('beetle', 15, 0.98, 4.8)),
+      wv(1.0, g('wasp', 23, 0.65, 0.2), g('moth', 20, 0.66, 1.2), g('roach', 28, 0.46, 3.0), g('stinkbug', 15, 1.02, 4.8), g('fruitfly', 40, 0.2, 6.5)),
+      bw(BOSSES[28], g('moth', 18, 0.85, 1.0), g('wasp', 21, 0.82, 3.0), g('beetle', 15, 1.3, 5.0), g('hopper', 18, 0.78, 7.0, 'top'), g('roach', 24, 0.56, 9.0)),
+    ],
+  },
+  {
+    id: 29,
+    name: 'Crystal Cave',
+    subtitle: 'Geode Cake & Gem Tarts',
+    theme: {
+      id: 'crystal',
+      bgTop: '#312E81',
+      bgBottom: '#0E7490',
+      fogColor: '#1D3A5F',
+      floorColor: '#2B3A55',
+      tableEdge: '#475569',
+      ambientSky: '#C7D2FE',
+      ambientGround: '#1E5A7A',
+      ambientIntensity: 1.1,
+      sunColor: '#E0F2FE',
+      sunIntensity: 1.55,
+      sunPos: [4, 14, 8],
+      rimColor: '#67E8F9',
+      accentHex: '#06B6D4',
+    },
+    startCoins: 640,
+    clearCash: 1950,
+    treats: [
+      { kind: 'geode_cake', x: -2.45, z: 1.5, hp: 440, scale: 1.2 },
+      { kind: 'gem_tart', x: 2.45, z: 1.5, hp: 330, scale: 1.12 },
+    ],
+    pads: PADS_DUO,
+    hpScale: 4.25,
+    speedScale: 1.53,
+    waves: [
+      wv(0.85, g('beetle', 15, 1.05, 0.2), g('roach', 24, 0.5, 1.5), g('wasp', 20, 0.7, 3.2), g('ant', 30, 0.34, 5.0, 'left')),
+      wv(0.9, g('stinkbug', 15, 1.1, 0.2), g('hopper', 19, 0.68, 1.5), g('moth', 19, 0.68, 3.2), g('mosquito', 36, 0.24, 4.8, 'top')),
+      wv(1.0, g('beetle', 17, 0.98, 0.2), g('wasp', 22, 0.66, 1.2), g('roach', 26, 0.46, 3.0), g('fly', 22, 0.54, 4.8, 'right')),
+      wv(1.0, g('stinkbug', 16, 1.0, 0.2), g('hopper', 20, 0.66, 1.5), g('beetle', 16, 0.96, 3.0), g('moth', 19, 0.66, 4.8, 'top')),
+      wv(1.0, g('wasp', 24, 0.63, 0.2), g('roach', 28, 0.44, 1.2), g('stinkbug', 16, 1.0, 3.0), g('beetle', 16, 0.95, 4.8), g('fruitfly', 42, 0.2, 6.5)),
+      bw(BOSSES[29], g('beetle', 16, 1.25, 1.0), g('stinkbug', 14, 1.3, 3.0), g('wasp', 22, 0.8, 5.0), g('roach', 26, 0.54, 7.0), g('hopper', 18, 0.76, 9.0, 'top')),
+    ],
+  },
+  {
+    id: 30,
+    name: 'Golden Honeycomb Hive',
+    subtitle: 'Hive Cake & Honey Pots',
+    theme: {
+      id: 'hive',
+      bgTop: '#FEF3C7',
+      bgBottom: '#F59E0B',
+      fogColor: '#F8D98A',
+      floorColor: '#C98A16',
+      tableEdge: '#92400E',
+      ambientSky: '#FFF7D6',
+      ambientGround: '#D97706',
+      ambientIntensity: 1.12,
+      sunColor: '#FFE9A8',
+      sunIntensity: 1.7,
+      sunPos: [6, 15, 8],
+      rimColor: '#FDE047',
+      accentHex: '#D97706',
+    },
+    startCoins: 700,
+    clearCash: 2300,
+    treats: [
+      { kind: 'honey_pot', x: -3.6, z: 1.75, hp: 270, scale: 1.06 },
+      { kind: 'hive_cake', x: 0, z: 1.95, hp: 520, scale: 1.24 },
+      { kind: 'honey_pot', x: 3.6, z: 1.75, hp: 270, scale: 1.06 },
+    ],
+    pads: PADS_TRIO,
+    hpScale: 4.5,
+    speedScale: 1.56,
+    waves: [
+      wv(0.9, g('wasp', 24, 0.66, 0.2), g('beetle', 15, 1.0, 1.5, 'top'), g('roach', 26, 0.46, 3.2), g('fruitfly', 40, 0.2, 5.0)),
+      wv(0.95, g('hopper', 20, 0.66, 0.2), g('stinkbug', 16, 1.05, 1.5), g('moth', 20, 0.66, 3.2), g('wasp', 22, 0.66, 4.8, 'left')),
+      wv(1.0, g('beetle', 18, 0.95, 0.2), g('wasp', 24, 0.62, 1.2), g('roach', 28, 0.44, 3.0), g('fly', 22, 0.52, 4.8, 'right')),
+      wv(1.0, g('stinkbug', 17, 0.98, 0.2), g('hopper', 21, 0.64, 1.5), g('moth', 21, 0.64, 3.0), g('mosquito', 40, 0.2, 4.8, 'top')),
+      wv(1.0, g('wasp', 26, 0.6, 0.2), g('beetle', 18, 0.92, 1.2), g('roach', 30, 0.42, 3.0), g('stinkbug', 17, 0.96, 4.8), g('fruitfly', 44, 0.18, 6.5)),
+      bw(BOSSES[30], g('wasp', 24, 0.7, 1.0), g('beetle', 16, 1.2, 3.0), g('hopper', 20, 0.72, 5.0), g('moth', 20, 0.78, 7.0, 'top'), g('roach', 28, 0.5, 9.0), g('stinkbug', 14, 1.2, 11.0)),
+    ],
+  },
 ];
 
 /**
@@ -2434,6 +2706,12 @@ function addMiniSquad(level: LevelConfig) {
   });
 }
 LEVELS.forEach(addMiniSquad);
+
+/** Stages 11-30 each unlock one brand-new POWER (stages 1-10 unlock the classic tools). */
+for (const pid of POWER_ORDER) {
+  const lv = LEVELS.find((l) => l.id === POWERS[pid].unlockAfterLevel);
+  if (lv) lv.unlockTool = pid;
+}
 
 /** Endless Frenzy always sits right after the last campaign stage. */
 export const ENDLESS_LEVEL_ID = LEVELS.length + 1;
@@ -2545,6 +2823,7 @@ export function createDefaultSave(): SaveData {
       vacuum: 1,
     },
     domeLvl: 1,
+    powerLvls: Object.fromEntries(POWER_ORDER.map((id) => [id, 1])) as SaveData['powerLvls'],
     empireLvls: {
       richStart: 0,
       interest: 0,

@@ -20,6 +20,7 @@ import {
   TitleOverlay,
 } from './components/Overlays';
 import { CoinIcon, MoodFaceIcon, ToolIcon } from './components/ToolIcons';
+import { PowerIcon } from './components/PowerIcons';
 import { sound } from './game/audio';
 import {
   DOME_GADGET,
@@ -32,11 +33,13 @@ import {
   WEAPONS,
 } from './game/config';
 import { BuzzOffEngine } from './game/engine';
+import { POWER_ORDER, POWERS } from './game/powers';
 import { platformBridge } from './game/platform';
 import {
   EmpireUpgradeId,
   HudSnapshot,
   LevelResult,
+  PowerId,
   SaveData,
   TrapId,
   WeaponId,
@@ -127,6 +130,21 @@ export function App() {
     });
   };
 
+  const buyPower = (id: PowerId) => {
+    const p = POWERS[id];
+    const lvl = save.powerLvls?.[id] || 1;
+    if (lvl >= p.maxMetaLvl) return;
+    const cost = p.metaCosts[lvl - 1];
+    if (save.bankCash < cost) return;
+    sound.unlock();
+    sound.playCashRegister();
+    commitSave({
+      ...save,
+      bankCash: save.bankCash - cost,
+      powerLvls: { ...save.powerLvls, [id]: lvl + 1 },
+    });
+  };
+
   const buyDome = () => {
     const lvl = save.domeLvl || 1;
     if (lvl >= DOME_GADGET.maxMetaLvl) return;
@@ -178,6 +196,7 @@ export function App() {
   const unlockedWeapons = WEAPON_ORDER.filter((id) => save.unlockedTools.includes(id));
   const unlockedTraps = TRAP_ORDER.filter((id) => save.unlockedTools.includes(id));
   const hasDome = save.unlockedTools.includes('dome');
+  const unlockedPowers = POWER_ORDER.filter((id) => save.unlockedTools.includes(id));
   const isPlaying = hud?.phase === 'playing';
   const allMuted = save.sfxMuted && save.musicMuted;
   const compactMobileSplit = unlockedWeapons.length + unlockedTraps.length + (hasDome ? 1 : 0) > 5;
@@ -254,6 +273,63 @@ export function App() {
         </span>
       </button>
     );
+  };
+
+  const renderPowerBtn = (id: PowerId) => {
+    if (!hud) return null;
+    const p = POWERS[id];
+    const lvl = save.powerLvls?.[id] || 1;
+    const maxCd = p.cooldown * (1 - (lvl - 1) * 0.07);
+    const cd = hud.powerCd[id] || 0;
+    const frac = Math.min(1, cd / maxCd);
+    const armed = hud.armedPower === id;
+    const afford = hud.coins >= p.cost;
+    const usable = hud.powerUsable[id] && afford;
+    return (
+      <button
+        key={id}
+        onClick={() => engineRef.current?.usePower(id)}
+        title={`${p.name} — ${p.tag} (${p.cost > 0 ? `${p.cost} coins, ` : ''}key ${p.hotkey})`}
+        className={`relative shrink-0 w-[46px] h-[50px] sm:w-[54px] sm:h-[58px] rounded-2xl border-[2.5px] border-[#2B1810] flex flex-col items-center justify-center overflow-hidden transition-transform ${
+          armed
+            ? 'bg-[#4ADE80] -translate-x-1 shadow-[0_3px_0_#2B1810] ring-2 ring-[#15803D] cursor-pointer'
+            : usable
+            ? 'bg-[#FFF9EE] hover:-translate-x-0.5 shadow-[0_3px_0_#2B1810] cursor-pointer'
+            : 'bg-[#EAE2D6] shadow-[0_2px_0_#2B1810] cursor-not-allowed'
+        }`}
+      >
+        <span className="hidden md:block absolute top-0 left-1 text-[8px] font-black text-[#6B4F3F]">{p.hotkey}</span>
+        <div className={usable || armed ? '' : 'opacity-50 grayscale-[0.5]'}>
+          <PowerIcon id={id} className="w-7 h-7 sm:w-8 sm:h-8" />
+        </div>
+        <span className="inline-flex items-center gap-0.5 font-display text-[9px] sm:text-[10px] font-bold leading-none mt-0.5">
+          {cd > 0.05 ? (
+            `${Math.ceil(cd)}s`
+          ) : p.cost > 0 ? (
+            <>
+              <CoinIcon className="w-2.5 h-2.5" />
+              {p.cost}
+            </>
+          ) : (
+            'FREE'
+          )}
+        </span>
+        {cd > 0.05 && (
+          <div
+            className="absolute inset-0 pointer-events-none"
+            style={{ background: `conic-gradient(rgba(43,24,16,0.5) ${Math.round(frac * 360)}deg, transparent 0deg)` }}
+          />
+        )}
+      </button>
+    );
+  };
+
+  const FX_LABELS: Record<string, [string, string]> = {
+    timeSlow: ['TIME WARP', '#A78BFA'],
+    fear: ['SCARED BUGS', '#FB7185'],
+    goldRush: ['GOLD RUSH 2×', '#EAB308'],
+    overdrive: ['OVERDRIVE', '#F43F5E'],
+    regen: ['FOUNTAIN', '#34D399'],
   };
 
   const renderDomeBtn = () => {
@@ -541,6 +617,33 @@ export function App() {
             </div>
           )}
 
+          {/* Active power effect chips */}
+          {isPlaying && (
+            <div className="pointer-events-none fixed left-2.5 sm:left-4 top-[56px] sm:top-[62px] z-20 flex flex-col gap-1">
+              {Object.entries(hud.activeFx)
+                .filter(([, v]) => v > 0)
+                .map(([k, v]) => (
+                  <div
+                    key={k}
+                    className="rounded-full border-2 border-[#2B1810] px-2.5 py-0.5 font-display text-[10px] sm:text-xs font-bold text-[#2B1810] shadow-[0_2px_0_#2B1810] animate-pulse-soft"
+                    style={{ backgroundColor: FX_LABELS[k]?.[1] ?? '#FFD166' }}
+                  >
+                    {FX_LABELS[k]?.[0] ?? k} · {Math.ceil(v)}s
+                  </div>
+                ))}
+            </div>
+          )}
+
+          {/* Powers dock (unlocked by clearing stages 11-30) */}
+          {isPlaying && unlockedPowers.length > 0 && (
+            <div className="pointer-events-none fixed right-1.5 sm:right-3 top-[62px] sm:top-[70px] bottom-[126px] sm:bottom-[138px] z-20 flex flex-col justify-end items-end">
+              <div className="pointer-events-auto max-h-full overflow-y-auto no-scrollbar sticker-pill rounded-2xl p-1.5 flex flex-col gap-1.5">
+                <div className="text-center font-display text-[8px] sm:text-[9px] font-bold tracking-widest text-[#6B4F3F] -mb-0.5">POWERS</div>
+                {unlockedPowers.map(renderPowerBtn)}
+              </div>
+            </div>
+          )}
+
           {/* Bottom Dock: Weapons + Traps + Dome */}
           <div className="pointer-events-none fixed bottom-0 inset-x-0 z-20 safe-bottom px-2 sm:px-4 pb-2 flex flex-col items-center gap-1.5">
             {/* Subtle 1-line contextual hint */}
@@ -668,6 +771,7 @@ export function App() {
           onBuyWeapon={buyWeapon}
           onBuyTrap={buyTrap}
           onBuyDome={buyDome}
+          onBuyPower={buyPower}
           onBuyEmpire={buyEmpire}
           onClose={() => setModal('none')}
         />

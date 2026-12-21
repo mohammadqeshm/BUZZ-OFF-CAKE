@@ -1,6 +1,5 @@
 import React, { useState } from 'react';
 import {
-  Crown,
   Home,
   Lock,
   Map,
@@ -13,13 +12,11 @@ import {
   VolumeX,
   X,
   ArrowRight,
-  Infinity as InfinityIcon,
 } from 'lucide-react';
 import {
   DOME_GADGET,
   EMPIRE_ORDER,
   EMPIRE_UPGRADES,
-  ENDLESS_LEVEL_ID,
   getToolMeta,
   LEVELS,
   TRAP_ORDER,
@@ -28,7 +25,8 @@ import {
   WEAPONS,
 } from '../game/config';
 import { canAffordAnyUpgrade } from '../game/platform';
-import { EmpireUpgradeId, LevelResult, SaveData, TrapId, WeaponId } from '../game/types';
+import { POWER_ORDER, POWERS } from '../game/powers';
+import { EmpireUpgradeId, LevelResult, PowerId, SaveData, TrapId, WeaponId } from '../game/types';
 import { BrandLogo, CashIcon, EmpireIcon, MoodFaceIcon, StarIcon, ToolIcon } from './ToolIcons';
 
 interface TitleProps {
@@ -104,139 +102,14 @@ export const TitleOverlay: React.FC<TitleProps> = ({ save, onPlay, onOpenLevels,
   );
 };
 
-interface LevelSelectProps {
-  save: SaveData;
-  onSelect: (levelId: number) => void;
-  onClose: () => void;
-}
-
-export const LevelSelectModal: React.FC<LevelSelectProps> = ({ save, onSelect, onClose }) => {
-  const totalStars = Object.values(save.stars).reduce((a, b) => a + b, 0);
-
-  return (
-    <div className="fixed inset-0 z-40 flex items-center justify-center bg-[#2B1810]/55 backdrop-blur-xs p-3 sm:p-5">
-      <div className="sticker-panel animate-pop-in w-full max-w-3xl max-h-[88dvh] rounded-3xl flex flex-col overflow-hidden">
-        <div className="flex items-center justify-between px-5 py-3.5 bg-[#FFD166] border-b-[3px] border-[#2B1810]">
-          <div className="flex items-center gap-2.5">
-            <Map className="w-6 h-6 stroke-[2.8]" />
-            <h2 className="font-display text-xl sm:text-2xl font-bold">STAGES</h2>
-            <span className="ml-1 inline-flex items-center gap-1 rounded-full bg-[#FFF9EE] border-2 border-[#2B1810] px-2.5 py-0.5 font-display text-xs sm:text-sm font-bold">
-              <StarIcon filled className="w-4 h-4" />
-              {totalStars}/{LEVELS.length * 3}
-            </span>
-          </div>
-          <button
-            onClick={onClose}
-            aria-label="Close"
-            className="sticker-btn-sm rounded-xl bg-[#FFF9EE] p-1.5"
-          >
-            <X className="w-5 h-5 stroke-[3]" />
-          </button>
-        </div>
-
-        <div className="overflow-y-auto p-3.5 sm:p-5 grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-2.5 sm:gap-3">
-          {LEVELS.map((lv) => {
-            const unlocked = lv.id <= save.unlockedLevel;
-            const stars = save.stars[lv.id] || 0;
-            return (
-              <button
-                key={lv.id}
-                disabled={!unlocked}
-                onClick={() => onSelect(lv.id)}
-                className={`sticker-btn-sm relative flex flex-col items-center justify-between rounded-2xl p-2.5 sm:p-3 text-center min-h-[126px] ${
-                  unlocked ? 'bg-white' : 'bg-[#EFE7DA]'
-                }`}
-              >
-                <div className="w-full flex items-center justify-between">
-                  <span
-                    className="font-display text-xs font-bold px-2 py-0.5 rounded-full border-2 border-[#2B1810] text-white"
-                    style={{ backgroundColor: unlocked ? lv.theme.accentHex : '#9CA3AF' }}
-                  >
-                    {lv.id}
-                  </span>
-                  <span className="font-display text-[11px] font-bold text-[#6B4F3F]">
-                    ×{lv.treats.length} cake{lv.treats.length > 1 ? 's' : ''}
-                  </span>
-                </div>
-
-                <div className="my-1.5 flex flex-col items-center">
-                  {unlocked ? (
-                    <div
-                      className="w-10 h-10 rounded-xl border-2 border-[#2B1810] flex items-center justify-center mb-1"
-                      style={{ background: `linear-gradient(135deg, ${lv.theme.bgTop}, ${lv.theme.bgBottom})` }}
-                    >
-                      <MoodFaceIcon mood={stars === 3 ? 'cheer' : 'happy'} className="w-7 h-7" />
-                    </div>
-                  ) : (
-                    <div className="w-10 h-10 rounded-xl border-2 border-[#2B1810]/40 bg-[#E2D9CA] flex items-center justify-center mb-1">
-                      <Lock className="w-5 h-5 text-[#6B4F3F]" />
-                    </div>
-                  )}
-                  <div className="font-display text-xs sm:text-[13px] font-bold leading-tight line-clamp-1">
-                    {lv.name}
-                  </div>
-                  <div className="text-[10px] font-bold text-[#7C5E4C] leading-tight line-clamp-1">
-                    {lv.waves.length} waves
-                  </div>
-                </div>
-
-                <div className="flex items-center gap-0.5">
-                  {[1, 2, 3].map((s) => (
-                    <StarIcon key={s} filled={stars >= s} className="w-4 h-4" />
-                  ))}
-                </div>
-              </button>
-            );
-          })}
-
-          {/* Endless Frenzy bonus card */}
-          <button
-            disabled={!save.endlessUnlocked}
-            onClick={() => onSelect(ENDLESS_LEVEL_ID)}
-            className={`sticker-btn-sm col-span-2 sm:col-span-3 md:col-span-5 flex items-center justify-between rounded-2xl px-4 py-3 ${
-              save.endlessUnlocked
-                ? 'bg-gradient-to-r from-[#FACC15] via-[#FB923C] to-[#FF4D6D] text-[#FFF9EE]'
-                : 'bg-[#EFE7DA] text-[#6B4F3F]'
-            }`}
-          >
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl bg-[#2B1810]/15 border-2 border-[#2B1810] flex items-center justify-center">
-                {save.endlessUnlocked ? (
-                  <InfinityIcon className="w-6 h-6 stroke-[3]" />
-                ) : (
-                  <Crown className="w-5 h-5" />
-                )}
-              </div>
-              <div className="text-left">
-                <div className={`font-display text-base sm:text-lg font-bold leading-tight ${save.endlessUnlocked ? 'text-stroke-xs' : ''}`}>
-                  ENDLESS FRENZY
-                </div>
-                <div className="text-xs font-extrabold opacity-90">
-                  {save.endlessUnlocked
-                    ? `Best: Wave ${save.endlessBestWave || 0} • Infinite swarm & bosses!`
-                    : `Beat Stage ${LEVELS.length} to unlock!`}
-                </div>
-              </div>
-            </div>
-            {save.endlessUnlocked ? (
-              <span className="font-display text-sm font-bold bg-[#FFF9EE] text-[#2B1810] border-2 border-[#2B1810] rounded-xl px-3 py-1">
-                PLAY
-              </span>
-            ) : (
-              <Lock className="w-5 h-5" />
-            )}
-          </button>
-        </div>
-      </div>
-    </div>
-  );
-};
+export { LevelSelectModal } from './LevelSelect';
 
 interface ShopProps {
   save: SaveData;
   onBuyWeapon: (id: WeaponId) => void;
   onBuyTrap: (id: TrapId) => void;
   onBuyDome: () => void;
+  onBuyPower: (id: PowerId) => void;
   onBuyEmpire: (id: EmpireUpgradeId) => void;
   onClose: () => void;
 }
@@ -258,10 +131,11 @@ export const ShopModal: React.FC<ShopProps> = ({
   onBuyWeapon,
   onBuyTrap,
   onBuyDome,
+  onBuyPower,
   onBuyEmpire,
   onClose,
 }) => {
-  const [tab, setTab] = useState<'gear' | 'traps' | 'empire'>('gear');
+  const [tab, setTab] = useState<'gear' | 'traps' | 'powers' | 'empire'>('gear');
 
   return (
     <div className="fixed inset-0 z-40 flex items-center justify-center bg-[#2B1810]/55 backdrop-blur-xs p-3 sm:p-5">
@@ -284,18 +158,19 @@ export const ShopModal: React.FC<ShopProps> = ({
         </div>
 
         {/* Tabs */}
-        <div className="grid grid-cols-3 gap-2 p-3 bg-[#F6ECDC] border-b-2 border-[#2B1810]">
+        <div className="grid grid-cols-4 gap-1.5 sm:gap-2 p-3 bg-[#F6ECDC] border-b-2 border-[#2B1810]">
           {(
             [
               ['gear', 'WEAPONS'],
               ['traps', 'TRAPS'],
+              ['powers', 'POWERS'],
               ['empire', 'EMPIRE'],
             ] as const
           ).map(([k, label]) => (
             <button
               key={k}
               onClick={() => setTab(k)}
-              className={`sticker-btn-sm rounded-xl py-2 font-display text-sm sm:text-base font-bold ${
+              className={`sticker-btn-sm rounded-xl py-2 font-display text-[11px] sm:text-base font-bold ${
                 tab === k ? 'bg-[#FFD166] text-[#2B1810]' : 'bg-[#FFF9EE] text-[#6B4F3F]'
               }`}
             >
@@ -455,6 +330,64 @@ export const ShopModal: React.FC<ShopProps> = ({
             </>
           )}
 
+          {tab === 'powers' && (
+            <>
+              <div className="rounded-xl bg-[#FEF3C7] border-2 border-[#2B1810]/40 px-3 py-2 text-xs font-bold text-[#6B4F3F]">
+                Every stage from 11 to 30 unlocks a brand-new power. Use them from the side dock in a stage
+                (or with the hotkey) — targeted ones are armed first, then tap the table!
+              </div>
+              {POWER_ORDER.map((id) => {
+                const p = POWERS[id];
+                const unlocked = save.unlockedTools.includes(id);
+                const lvl = save.powerLvls?.[id] || 1;
+                const maxed = lvl >= p.maxMetaLvl;
+                const cost = maxed ? 0 : p.metaCosts[lvl - 1];
+                return (
+                  <div
+                    key={id}
+                    className={`flex items-center gap-3 rounded-2xl border-2 border-[#2B1810] p-2.5 sm:p-3 ${
+                      unlocked ? 'bg-white' : 'bg-[#EFE7DA] opacity-75'
+                    }`}
+                  >
+                    <div
+                      className="w-12 h-12 sm:w-14 sm:h-14 shrink-0 rounded-xl border-2 border-[#2B1810] flex items-center justify-center"
+                      style={{ backgroundColor: unlocked ? p.accent : '#E2D9CA' }}
+                    >
+                      {unlocked ? <ToolIcon id={id} className="w-9 h-9" /> : <Lock className="w-5 h-5 text-[#6B4F3F]" />}
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-center gap-2">
+                        <span className="font-display text-sm sm:text-base font-bold truncate">{p.name}</span>
+                        {unlocked && (
+                          <span className="text-[11px] font-extrabold px-1.5 py-0.5 rounded bg-[#F6ECDC] border border-[#2B1810]/30 shrink-0">
+                            {p.targeted ? 'TAP' : 'INSTANT'} • {Math.round(p.cooldown * (1 - (lvl - 1) * 0.07))}s CD
+                          </span>
+                        )}
+                      </div>
+                      <div className="text-xs font-bold text-[#6B4F3F] leading-snug">
+                        {unlocked ? p.tag : `Unlocks after Stage ${p.unlockAfterLevel}`}
+                      </div>
+                      {unlocked && <Pips lvl={lvl} max={p.maxMetaLvl} color={p.color} />}
+                    </div>
+                    {unlocked ? (
+                      <button
+                        disabled={maxed || save.bankCash < cost}
+                        onClick={() => onBuyPower(id)}
+                        className={`sticker-btn-sm shrink-0 rounded-xl px-3.5 py-2 font-display text-sm font-bold min-w-[78px] ${
+                          maxed ? 'bg-[#E5E7EB] text-[#6B7280]' : 'bg-[#22C55E] text-[#FFF9EE]'
+                        }`}
+                      >
+                        {maxed ? 'MAX' : `$${cost}`}
+                      </button>
+                    ) : (
+                      <span className="font-display text-xs font-bold text-[#6B4F3F] px-2">LV.{p.unlockAfterLevel}</span>
+                    )}
+                  </div>
+                );
+              })}
+            </>
+          )}
+
           {tab === 'empire' &&
             EMPIRE_ORDER.map((id) => {
               const e = EMPIRE_UPGRADES[id];
@@ -568,9 +501,9 @@ export const ResultModal: React.FC<ResultProps> = ({
           </div>
         )}
 
-        {result.unlockedEndless && (
+        {result.victory && result.levelId === LEVELS.length && (
           <div className="rounded-xl border-2 border-[#2B1810] bg-[#EDE9FE] px-3 py-1.5 mb-3 font-display text-xs font-bold text-[#5B21B6]">
-            ENDLESS FRENZY MODE UNLOCKED!
+            CAMPAIGN COMPLETE — YOU SAVED EVERY CAKE!
           </div>
         )}
 
@@ -625,12 +558,12 @@ export const ResultModal: React.FC<ResultProps> = ({
             </button>
           ) : (
             <button
-              onClick={result.victory && result.levelId === LEVELS.length ? onNext : onRetry}
+              onClick={onRetry}
               className="sticker-btn flex-[1.35] flex items-center justify-center gap-1.5 rounded-2xl bg-[#22C55E] py-3 font-display text-lg font-bold text-[#FFF9EE]"
             >
               <RotateCcw className="w-5 h-5 stroke-[3]" />
               <span className="text-stroke-xs">
-                {result.victory && result.levelId === LEVELS.length ? 'ENDLESS' : 'RETRY'}
+                {result.victory ? 'REPLAY' : 'RETRY'}
               </span>
             </button>
           )}

@@ -1,7 +1,28 @@
 export type WeaponId = 'swatter' | 'spray' | 'racket' | 'chancla' | 'golden';
 export type TrapId = 'glue' | 'fan' | 'zapper' | 'coil' | 'decoy' | 'vacuum';
 export type GadgetId = 'dome';
-export type ToolId = WeaponId | TrapId | GadgetId;
+export type PowerId =
+  | 'freeze'
+  | 'piggy'
+  | 'bomb'
+  | 'timewarp'
+  | 'sprinkler'
+  | 'laser'
+  | 'vortex'
+  | 'slick'
+  | 'flame'
+  | 'melt'
+  | 'goldrush'
+  | 'storm'
+  | 'shrink'
+  | 'sniper'
+  | 'rush'
+  | 'toxic'
+  | 'horn'
+  | 'overdrive'
+  | 'revive'
+  | 'decree';
+export type ToolId = WeaponId | TrapId | GadgetId | PowerId;
 export type EmpireUpgradeId = 'richStart' | 'interest' | 'bounty' | 'frosting' | 'sugarRush';
 
 export type BugKind =
@@ -41,7 +62,13 @@ export type BugKind =
   | 'jellyfish'
   | 'invader'
   | 'salamander'
-  | 'dragon';
+  | 'dragon'
+  // Stages 26-30
+  | 'rhino'
+  | 'robot'
+  | 'bat'
+  | 'mole'
+  | 'queenbee';
 
 export type TreatKind =
   | 'shortcake'
@@ -89,7 +116,18 @@ export type TreatKind =
   | 'volcano_cake'
   | 'lava_cake'
   | 'cloud_cake'
-  | 'angel_cake';
+  | 'angel_cake'
+  // Stages 26-30
+  | 'mushroom_cake'
+  | 'fairy_cupcake'
+  | 'block_cake'
+  | 'teddy_cake'
+  | 'mooncake'
+  | 'lantern_cake'
+  | 'geode_cake'
+  | 'gem_tart'
+  | 'hive_cake'
+  | 'honey_pot';
 
 export type TreatMood =
   | 'happy'
@@ -128,7 +166,13 @@ export type ThemeId =
   | 'reef'
   | 'arcade'
   | 'volcano'
-  | 'cloud';
+  | 'cloud'
+  // Stages 26-30
+  | 'fairy'
+  | 'toyshop'
+  | 'lantern'
+  | 'crystal'
+  | 'hive';
 
 export type GamePhase =
   | 'title'
@@ -184,6 +228,23 @@ export interface GadgetDef {
   cooldown: number;
   duration: number;
   healPct: number;
+  maxMetaLvl: number;
+  metaCosts: number[];
+}
+
+export interface PowerDef {
+  id: PowerId;
+  name: string;
+  shortName: string;
+  tag: string;
+  unlockAfterLevel: number;
+  color: string;
+  accent: string;
+  cost: number; // coins per use during a stage
+  cooldown: number;
+  targeted: boolean; // true = tap the table after arming
+  radius: number; // preview radius for targeted powers
+  hotkey: string;
   maxMetaLvl: number;
   metaCosts: number[];
 }
@@ -250,7 +311,12 @@ export interface BossDef {
     | 'cloudcrown'
     | 'party'
     | 'tiara'
-    | 'goggles';
+    | 'goggles'
+    | 'leafcrown'
+    | 'gearcap'
+    | 'lanternhat'
+    | 'minerhelmet'
+    | 'queencrown';
   ability: 'dash' | 'summon' | 'boost' | 'hop' | 'empress';
   summonKind?: BugKind;
 }
@@ -296,7 +362,7 @@ export interface LevelTheme {
 }
 
 export interface LevelConfig {
-  id: number; // 1..25 (26 = endless)
+  id: number; // 1..30 (31 = endless)
   name: string;
   subtitle: string;
   theme: LevelTheme;
@@ -312,7 +378,7 @@ export interface LevelConfig {
 }
 
 export interface SaveData {
-  unlockedLevel: number; // 1..25
+  unlockedLevel: number; // 1..30
   endlessUnlocked: boolean;
   endlessBestWave: number;
   stars: Record<number, number>; // levelId -> 1..3
@@ -321,6 +387,7 @@ export interface SaveData {
   weaponLvls: Record<WeaponId, number>; // 1..max
   trapLvls: Record<TrapId, number>; // 1..max
   domeLvl: number; // 1..max
+  powerLvls: Record<PowerId, number>; // 1..max
   empireLvls: Record<EmpireUpgradeId, number>; // 0..max
   unlockedTools: ToolId[];
   sfxMuted: boolean;
@@ -386,6 +453,10 @@ export interface HudSnapshot {
   sprayFuel: number; // 0..1
   domeCooldown: number; // seconds left
   domeActive: boolean;
+  powerCd: Record<PowerId, number>; // seconds left
+  powerUsable: Record<PowerId, boolean>;
+  armedPower: PowerId | null;
+  activeFx: { timeSlow: number; fear: number; goldRush: number; overdrive: number; regen: number };
   domeCost: number;
   refrostCost: number;
   canRefrost: boolean;

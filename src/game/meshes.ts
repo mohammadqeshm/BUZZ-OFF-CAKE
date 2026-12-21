@@ -5,6 +5,9 @@ import { BossDef, BugKind, LevelTheme, TrapId, TreatKind, WeaponId } from './typ
 import { CreatureResult } from './creatureKit';
 import { buildCreaturesA } from './creaturesA';
 import { buildCreaturesB } from './creaturesB';
+import { buildCreaturesC } from './creaturesC';
+import { buildNewTreat } from './treatsNew';
+import { buildNewEnvironment } from './envNew';
 import { buildExtraTreat } from './treatsExtra';
 import { buildExtraEnvironment } from './envExtra';
 
@@ -959,7 +962,8 @@ export function buildTreatVisual(kind: TreatKind, scale = 1): TreatVisual {
     }
     default: {
       // Stages 16-25 cakes live in treatsExtra.ts
-      const extra = buildExtraTreat(kind, { body, garnishes, flames, mat, addCreamPuffs, addSprinkles });
+      const treatCtx = { body, garnishes, flames, mat, addCreamPuffs, addSprinkles };
+      const extra = buildExtraTreat(kind, treatCtx) || buildNewTreat(kind, treatCtx);
       if (extra) {
         crumbColor = extra.crumbColor;
         faceY = extra.faceY;
@@ -1382,7 +1386,7 @@ export function buildBugVisual(
   let creature: CreatureResult | null = null;
   {
     const ctx = { body, mat, reg, addEyes, addWings, addLegs, wings, legs };
-    creature = buildCreaturesA(kind, ctx) || buildCreaturesB(kind, ctx);
+    creature = buildCreaturesA(kind, ctx) || buildCreaturesB(kind, ctx) || buildCreaturesC(kind, ctx);
   }
 
   // Hilarious Boss accessories!
@@ -1672,6 +1676,87 @@ export function buildBugVisual(
       strap.rotation.x = Math.PI / 2;
       strap.position.set(0, -0.14, 0.12);
       acc.add(strap);
+    } else if (boss.accessory === 'leafcrown') {
+      const band = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.2, 0.08, 10), mat('#3F6212', 0.6));
+      acc.add(band);
+      for (let i = 0; i < 7; i++) {
+        const a = (i / 7) * Math.PI * 2;
+        const leaf = new THREE.Mesh(new THREE.ConeGeometry(0.065, 0.24, 5), mat(i % 2 ? '#65A30D' : '#84CC16', 0.5));
+        leaf.position.set(Math.cos(a) * 0.2, 0.15, Math.sin(a) * 0.2);
+        leaf.rotation.set(Math.sin(a) * 0.35, 0, -Math.cos(a) * 0.35);
+        acc.add(leaf);
+      }
+      const cap = new THREE.Mesh(new THREE.SphereGeometry(0.1, 10, 8), mat('#EF4444', 0.4));
+      cap.scale.y = 0.65;
+      cap.position.set(0, 0.1, 0);
+      acc.add(cap);
+      for (const [x, z] of [[0.04, 0.03], [-0.04, -0.02]]) {
+        const dot = new THREE.Mesh(new THREE.SphereGeometry(0.02, 6, 6), mat('#FFFFFF', 0.5));
+        dot.position.set(x, 0.17, z);
+        acc.add(dot);
+      }
+    } else if (boss.accessory === 'gearcap') {
+      const gear = new THREE.Group();
+      gear.add(new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.17, 0.07, 14), mat('#94A3B8', 0.3, 0.7)));
+      for (let i = 0; i < 10; i++) {
+        const a = (i / 10) * Math.PI * 2;
+        const tooth = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.07, 0.06), mat('#94A3B8', 0.3, 0.7));
+        tooth.position.set(Math.cos(a) * 0.19, 0, Math.sin(a) * 0.19);
+        tooth.rotation.y = -a;
+        gear.add(tooth);
+      }
+      const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.1, 10), mat('#F59E0B', 0.3, 0.6));
+      gear.add(hub);
+      gear.position.set(0, 0.06, 0);
+      acc.add(gear);
+      const ant = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.22, 5), mat('#94A3B8', 0.3, 0.7));
+      ant.position.set(0.08, 0.2, 0);
+      acc.add(ant);
+      const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.04, 8, 8), new THREE.MeshBasicMaterial({ color: '#F43F5E' }));
+      bulb.position.set(0.08, 0.33, 0);
+      acc.add(bulb);
+    } else if (boss.accessory === 'lanternhat') {
+      const lan = new THREE.Mesh(new THREE.SphereGeometry(0.17, 12, 10), new THREE.MeshBasicMaterial({ color: '#EF4444' }));
+      lan.scale.y = 0.85;
+      lan.position.set(0, 0.17, 0);
+      acc.add(lan);
+      for (const y of [0.03, 0.31]) {
+        const capL = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.05, 10), mat('#FACC15', 0.3, 0.7));
+        capL.position.set(0, y, 0);
+        acc.add(capL);
+      }
+      const tas = new THREE.Mesh(new THREE.SphereGeometry(0.035, 8, 8), new THREE.MeshBasicMaterial({ color: '#FDE047' }));
+      tas.position.set(0, -0.05, 0);
+      acc.add(tas);
+    } else if (boss.accessory === 'minerhelmet') {
+      const dome = new THREE.Mesh(new THREE.SphereGeometry(0.24, 14, 10, 0, Math.PI * 2, 0, Math.PI / 2), mat('#FACC15', 0.35, 0.3));
+      dome.position.set(0, 0.0, 0);
+      acc.add(dome);
+      const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 0.03, 16), mat('#EAB308', 0.35, 0.3));
+      brim.position.set(0, 0.0, 0.02);
+      acc.add(brim);
+      const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.06, 10, 8), new THREE.MeshBasicMaterial({ color: '#FEF9C3' }));
+      lamp.position.set(0, 0.1, 0.24);
+      acc.add(lamp);
+      const glowBeam = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.5, 10, 1, true), new THREE.MeshBasicMaterial({ color: '#FEF08A', transparent: true, opacity: 0.22, depthWrite: false }));
+      glowBeam.rotation.x = Math.PI / 2;
+      glowBeam.position.set(0, 0.1, 0.5);
+      acc.add(glowBeam);
+    } else if (boss.accessory === 'queencrown') {
+      const band = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.2, 0.12, 10), mat('#FACC15', 0.2, 0.8));
+      acc.add(band);
+      for (let i = 0; i < 6; i++) {
+        const a = (i / 6) * Math.PI * 2;
+        const sp = new THREE.Mesh(new THREE.ConeGeometry(0.055, 0.22 + (i % 2) * 0.08, 5), mat('#FACC15', 0.2, 0.8));
+        sp.position.set(Math.cos(a) * 0.19, 0.16, Math.sin(a) * 0.19);
+        acc.add(sp);
+        const jw = new THREE.Mesh(new THREE.SphereGeometry(0.028, 8, 8), mat(i % 2 ? '#F43F5E' : '#38BDF8', 0.15, 0.4));
+        jw.position.set(Math.cos(a) * 0.19, 0.3 + (i % 2) * 0.08, Math.sin(a) * 0.19);
+        acc.add(jw);
+      }
+      const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.075, 0), mat('#F43F5E', 0.15, 0.4));
+      gem.position.set(0, 0.0, 0.21);
+      acc.add(gem);
     }
     body.add(acc);
 
@@ -2650,6 +2735,8 @@ export function buildEnvironment(theme: LevelTheme): EnvironmentVisual {
   } else {
     // Stages 16-25 scenery lives in envExtra.ts
     buildExtraEnvironment(theme.id, { group, floaters, mat });
+    // Stages 26-30 scenery lives in envNew.ts
+    buildNewEnvironment(theme.id, { group, floaters, mat });
   }
 
   return { group, floaters, textures };

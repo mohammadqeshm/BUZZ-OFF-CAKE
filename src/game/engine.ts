@@ -27,6 +27,7 @@ import {
   TreatVisual,
 } from './meshes';
 import { platformBridge } from './platform';
+import { POWER_ORDER, POWERS, powerStrength } from './powers';
 import { createPadTexture, createShadowTexture, createSplatTexture } from './textures';
 import {
   BannerNotice,
@@ -34,6 +35,7 @@ import {
   BugKind,
   GamePhase,
   HudSnapshot,
+  PowerId,
   LevelConfig,
   LevelResult,
   SaveData,
@@ -139,6 +141,22 @@ interface BugEntity {
   ambient?: boolean;
   orbitAngle?: number;
   orbitRadius?: number;
+  vulnTimer?: number;
+  shrinkTimer?: number;
+}
+
+interface PowerZone {
+  kind: 'vortex' | 'slick' | 'flame' | 'toxic' | 'shrink';
+  x: number;
+  z: number;
+  r: number;
+  life: number;
+  str: number;
+  tick: number;
+  interval: number;
+  root: THREE.Group;
+  mats: THREE.MeshBasicMaterial[];
+  baseOpacity: number[];
 }
 
 interface SpawnTask {
@@ -245,6 +263,7 @@ export class BuzzOffEngine {
   private sharedCoinMat = new THREE.MeshStandardMaterial({ color: '#FACC15', roughness: 0.18, metalness: 0.8 });
   private sharedRingGeo = new THREE.RingGeometry(0.82, 1.0, 32);
   private sharedSplatGeo = new THREE.PlaneGeometry(1, 1);
+  private sharedDiscGeo = new THREE.CircleGeometry(1, 40);
 
   private env: EnvironmentVisual | null = null;
   private worldGroup = new THREE.Group();
@@ -301,6 +320,13 @@ export class BuzzOffEngine {
   private sprayFuel = 1;
   private domeCd = 0;
   private domeTimer = 0;
+
+  // Powers (stages 11-30 unlocks)
+  private powerCd: Partial<Record<PowerId, number>> = {};
+  private armedPower: PowerId | null = null;
+  private zones: PowerZone[] = [];
+  private delayed: { t: number; fn: () => void }[] = [];
+  private fx = { timeSlow: 0, fear: 0, goldRush: 0, overdrive: 0, regen: 0 };
 
   private pointerDown = false;
   private pointerIsTouch = false;
@@ -482,6 +508,7 @@ export class BuzzOffEngine {
     this.damageFlash = 0;
     this.domeCd = 0;
     this.domeTimer = 0;
+    this.resetPowerState();
     this.sprayFuel = 1;
     this.selectedTrapToBuild = null;
     this.selectedTrapEntityId = null;
@@ -535,6 +562,7 @@ export class BuzzOffEngine {
     sound.unlock();
     sound.playUi();
     this.activeWeapon = id;
+    this.armedPower = null;
     this.selectedTrapToBuild = null;
     this.selectedTrapEntityId = null;
     this.rangeRing.visible = false;
@@ -545,6 +573,7 @@ export class BuzzOffEngine {
     if (id && !this.save.unlockedTools.includes(id)) return;
     sound.unlock();
     sound.playUi();
+    this.armedPower = null;
     if (this.selectedTrapToBuild === id) {
       this.selectedTrapToBuild = null;
     } else {
@@ -556,6 +585,7 @@ export class BuzzOffEngine {
   }
 
   public clearSelection() {
+    this.armedPower = null;
     this.selectedTrapEntityId = null;
     this.selectedTrapToBuild = null;
     this.rangeRing.visible = false;
@@ -653,6 +683,395 @@ export class BuzzOffEngine {
     sound.playDome();
     this.spawnCallout('SHIELDED!', 0, 2.2, 1.2, '#38BDF8', 1.3);
     this.emitHud();
+  }
+
+  // ---------------- POWERS ----------------
+  private powerLvl(id: PowerId): number {
+    return this.save.powerLvls?.[id] || 1;
+  }
+
+  private canUsePowerNow(id: PowerId): boolean {
+    if (this.phase !== 'playing') return false;
+    if (!this.save.unlockedTools.includes(id)) return false;
+    if ((this.powerCd[id] || 0) > 0) return false;
+    if (id === 'revive') return this.treats.some((t) => t.hp <= 0) && this.treats.some((t) => t.hp > 0);
+    if (id === 'sniper') return this.foes().length > 0;
+    return true;
+  }
+
+  private foes(): BugEntity[] {
+    return this.bugs.filter((b) => b.hp > 0 && b.kind !== 'golden' && !b.ambient);
+  }
+
+  public usePower(id: PowerId) {
+    if (!this.canUsePowerNow(id)) return;
+    const def = POWERS[id];
+    sound.unlock();
+    if (this.coins < def.cost) {
+      this.spawnCallout('NEED COINS!', 0, 1.6, 1.4, '#EF4444', 1, true);
+      return;
+    }
+    if (def.targeted) {
+      this.armedPower = this.armedPower === id ? null : id;
+      this.selectedTrapToBuild = null;
+      this.selectedTrapEntityId = null;
+      this.rangeRing.visible = false;
+      sound.playUi();
+      this.emitHud();
+      return;
+    }
+    this.coins -= def.cost;
+    this.powerCd[id] = def.cooldown * (1 - (this.powerLvl(id) - 1) * 0.07);
+    this.executePower(id, 0, 0);
+    this.emitHud();
+  }
+
+  private firePowerAt(id: PowerId, x: number, z: number) {
+    const def = POWERS[id];
+    if (!this.canUsePowerNow(id) || this.coins < def.cost) {
+      this.armedPower = null;
+      this.emitHud();
+      return;
+    }
+    this.coins -= def.cost;
+    this.powerCd[id] = def.cooldown * (1 - (this.powerLvl(id) - 1) * 0.07);
+    this.armedPower = null;
+    this.rangeRing.visible = false;
+    this.executePower(id, Math.max(-TABLE_W / 2, Math.min(TABLE_W / 2, x)), Math.max(-TABLE_D / 2, Math.min(TABLE_D / 2, z)));
+    this.emitHud();
+  }
+
+  private hitFrac(b: BugEntity, frac: number, bossFrac: number, x: number, z: number, kb = 0, src: 'trap' | 'zap' = 'trap') {
+    this.damageBug(b, b.maxHp * (b.isBoss ? bossFrac : frac), true, src, x, z, kb);
+  }
+
+  private addZone(kind: PowerZone['kind'], x: number, z: number, r: number, life: number, str: number, color: string, interval: number) {
+    const root = new THREE.Group();
+    const mats: THREE.MeshBasicMaterial[] = [];
+    const baseOpacity: number[] = [];
+    const mk = (geo: THREE.BufferGeometry, op: number, scale: number) => {
+      const m = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: op, depthWrite: false, side: THREE.DoubleSide });
+      const mesh = new THREE.Mesh(geo, m);
+      mesh.rotation.x = -Math.PI / 2;
+      mesh.scale.setScalar(scale);
+      root.add(mesh);
+      mats.push(m);
+      baseOpacity.push(op);
+    };
+    mk(this.sharedDiscGeo, 0.26, 1);
+    mk(this.sharedRingGeo, 0.85, 1);
+    mk(this.sharedRingGeo, 0.5, 0.62);
+    root.position.set(x, 0.035, z);
+    root.scale.setScalar(r);
+    this.worldGroup.add(root);
+    this.zones.push({ kind, x, z, r, life, str, tick: interval, interval, root, mats, baseOpacity });
+  }
+
+  private executePower(id: PowerId, x: number, z: number) {
+    const str = powerStrength(this.powerLvl(id));
+    const def = POWERS[id];
+    const durMul = 1 + (str - 1) * 0.6;
+    const foes = this.foes();
+    sound.playUpgrade();
+    switch (id) {
+      case 'freeze': {
+        for (const b of foes) {
+          const stun = (b.isBoss ? 1.4 : 3.2) * str;
+          b.stunTimer = Math.max(b.stunTimer, stun);
+          b.slowTimer = Math.max(b.slowTimer, stun + 3);
+          b.slowFactor = Math.min(b.slowFactor, 0.5);
+          this.spawnBurst(b.x, 0.6, b.z, '#BAE6FD', 5, 2.2);
+        }
+        this.spawnRing(0, 0, '#7DD3FC', 1, 12, 0.7);
+        this.spawnCallout('FROZEN SOLID!', 0, 2.3, 0.6, '#7DD3FC', 1.4, true);
+        this.shakeAmp = Math.max(this.shakeAmp, 0.15);
+        sound.playDome();
+        break;
+      }
+      case 'piggy': {
+        const amount = Math.round((120 + this.level.id * 9) * str);
+        this.coins += amount;
+        this.spawnBurst(0, 1.0, 1.0, '#FACC15', 22, 4.5);
+        this.spawnCallout(`+${amount} COINS!`, 0, 2.0, 1.0, '#FACC15', 1.5, true);
+        sound.playCashRegister();
+        break;
+      }
+      case 'bomb': {
+        const R = def.radius * (1 + (str - 1) * 0.5);
+        this.spawnRing(x, z, '#EF4444', 0.4, R * 1.15, 0.4);
+        this.spawnRing(x, z, '#FDE047', 0.2, R * 0.8, 0.3);
+        this.spawnBurst(x, 0.5, z, '#FDBA74', 26, 6.5);
+        this.spawnCallout('KABOOM!', x, 1.6, z, '#FDE047', 1.5, true);
+        this.shakeAmp = Math.max(this.shakeAmp, 0.4);
+        this.hitstop = Math.max(this.hitstop, 0.05);
+        sound.playChancla();
+        for (const b of foes) {
+          if (Math.hypot(b.x - x, b.z - z) <= R + b.radius * 0.5) {
+            b.stunTimer = Math.max(b.stunTimer, b.isBoss ? 0.4 : 0.9);
+            this.hitFrac(b, 0.6 * str, 0.06 * str, x, z, 7);
+          }
+        }
+        break;
+      }
+      case 'timewarp': {
+        this.fx.timeSlow = 7 * durMul;
+        this.spawnRing(0, 0, '#A78BFA', 1, 12, 0.8);
+        this.spawnCallout('TIME WARP!', 0, 2.3, 0.6, '#C4B5FD', 1.4, true);
+        sound.playDome();
+        break;
+      }
+      case 'sprinkler': {
+        this.fx.regen = 8 * durMul;
+        for (const tr of this.treats) {
+          if (tr.hp > 0) {
+            this.spawnRing(tr.x, tr.z, '#34D399', 0.5, 2.8, 0.6);
+            tr.cheerTimer = 1.2;
+          }
+        }
+        this.spawnCallout('FROSTING FOUNTAIN!', 0, 2.3, 1.2, '#34D399', 1.25, true);
+        break;
+      }
+      case 'laser': {
+        const half = 0.9 * (1 + (str - 1) * 0.4);
+        for (let i = 0; i < 4; i++) {
+          this.spawnLightning(
+            new THREE.Vector3(x + (i - 1.5) * 0.14, 6, -5),
+            new THREE.Vector3(x + (i - 1.5) * 0.14, 0.3, 5),
+            i % 2 ? '#F9A8D4' : '#FFFFFF'
+          );
+        }
+        for (let zz = -4; zz <= 4; zz += 2) this.spawnRing(x, zz, '#EC4899', 0.3, 1.3, 0.35);
+        this.spawnCallout('PEW PEW!', x, 1.8, z, '#F472B6', 1.4, true);
+        this.shakeAmp = Math.max(this.shakeAmp, 0.25);
+        sound.playZap(true);
+        for (const b of foes) {
+          if (Math.abs(b.x - x) <= half + b.radius * 0.4) this.hitFrac(b, 0.75 * str, 0.07 * str, x, b.z, 2, 'zap');
+        }
+        break;
+      }
+      case 'vortex':
+        this.addZone('vortex', x, z, def.radius, 5 * durMul, str, '#A78BFA', 0.5);
+        this.spawnCallout('VORTEX!', x, 1.6, z, '#C4B5FD', 1.3, true);
+        break;
+      case 'slick':
+        this.addZone('slick', x, z, def.radius, 9 * durMul, str, '#D97706', 0.5);
+        this.spawnCallout('SO STICKY!', x, 1.4, z, '#FBBF24', 1.2, true);
+        break;
+      case 'flame':
+        this.addZone('flame', x, z, def.radius, 6 * durMul, str, '#F97316', 0.4);
+        this.spawnCallout('FLAMBÉ!', x, 1.6, z, '#FDBA74', 1.3, true);
+        break;
+      case 'toxic':
+        this.addZone('toxic', x, z, def.radius, 7 * durMul, str, '#84CC16', 0.5);
+        this.spawnCallout('TOXIC!', x, 1.6, z, '#BEF264', 1.3, true);
+        break;
+      case 'shrink':
+        this.addZone('shrink', x, z, def.radius, 8 * durMul, str, '#2DD4BF', 0.5);
+        this.spawnCallout('SHRINK RAY!', x, 1.6, z, '#5EEAD4', 1.3, true);
+        break;
+      case 'melt': {
+        for (const b of foes) {
+          b.armorShredTimer = Math.max(b.armorShredTimer, 9 * durMul);
+          b.vulnTimer = Math.max(b.vulnTimer ?? 0, 9 * durMul);
+          this.spawnBurst(b.x, 0.6, b.z, '#FDE047', 5, 2.4);
+        }
+        this.spawnRing(0, 0, '#FACC15', 1, 12, 0.7);
+        this.spawnCallout('ARMOR MELTED!', 0, 2.3, 0.6, '#FDE047', 1.35, true);
+        break;
+      }
+      case 'goldrush': {
+        this.fx.goldRush = 12 * durMul;
+        this.showBanner('GOLD RUSH!', '2X COINS FROM EVERY BUG', 'rush');
+        sound.playSugarRush();
+        break;
+      }
+      case 'storm': {
+        const strikes = 8 + Math.round((str - 1) * 10);
+        for (let i = 0; i < strikes; i++) {
+          this.delayed.push({
+            t: i * 0.28,
+            fn: () => {
+              const list = this.foes();
+              if (list.length === 0) return;
+              const b = list[Math.floor(Math.random() * list.length)];
+              this.spawnLightning(
+                new THREE.Vector3(b.x + (Math.random() - 0.5) * 1.6, 7, b.z),
+                new THREE.Vector3(b.x, b.y + 0.3, b.z),
+                '#93C5FD'
+              );
+              this.spawnRing(b.x, b.z, '#60A5FA', 0.3, 1.6, 0.3);
+              sound.playZap(true);
+              this.shakeAmp = Math.max(this.shakeAmp, 0.14);
+              b.stunTimer = Math.max(b.stunTimer, b.isBoss ? 0.2 : 0.8);
+              this.hitFrac(b, 0.4 * str, 0.03 * str, b.x, b.z, 1.5, 'zap');
+            },
+          });
+        }
+        this.showBanner('THUNDER STORM!', 'LIGHTNING INCOMING', 'boss');
+        break;
+      }
+      case 'sniper': {
+        const normals = foes.filter((b) => !b.isBoss).sort((a, b) => b.hp - a.hp);
+        const picks = normals.slice(0, 2 + this.powerLvl(id));
+        const boss = foes.find((b) => b.isBoss);
+        for (const b of picks) {
+          this.spawnLightning(new THREE.Vector3(b.x, 7, b.z), new THREE.Vector3(b.x, b.y + 0.3, b.z), '#E2E8F0');
+          this.spawnRing(b.x, b.z, '#E2E8F0', 0.3, 1.5, 0.3);
+          this.damageBug(b, b.hp + 1, true, 'zap', b.x, b.z, 0);
+        }
+        if (boss) {
+          boss.stunTimer = Math.max(boss.stunTimer, 1.5);
+          this.hitFrac(boss, 0, 0.1 * str, boss.x, boss.z, 0, 'zap');
+          this.spawnLightning(new THREE.Vector3(boss.x, 7, boss.z), new THREE.Vector3(boss.x, boss.y + 0.4, boss.z), '#E2E8F0');
+        }
+        this.spawnCallout('HEADSHOT!', 0, 2.2, 0.6, '#E2E8F0', 1.4, true);
+        sound.playZap(true);
+        break;
+      }
+      case 'rush': {
+        const rushLvl = this.save.empireLvls.sugarRush || 0;
+        this.sugarRushTimer = Math.max(this.sugarRushTimer, (9 + rushLvl * 1.2) * durMul);
+        this.showBanner('SUGAR OVERLOAD!', '2X COINS • TURBO SPEED!', 'rush');
+        sound.playSugarRush();
+        break;
+      }
+      case 'horn': {
+        this.fx.fear = 4 * durMul;
+        this.spawnRing(0, 0.5, '#FB7185', 1, 13, 0.7);
+        this.spawnCallout('RUN AWAY!', 0, 2.3, 0.6, '#FDA4AF', 1.4, true);
+        this.shakeAmp = Math.max(this.shakeAmp, 0.2);
+        sound.playBossHorn();
+        break;
+      }
+      case 'overdrive': {
+        this.fx.overdrive = 8 * durMul;
+        this.showBanner('OVERDRIVE!', '2X DAMAGE • FAST SWINGS', 'rush');
+        sound.playSugarRush();
+        break;
+      }
+      case 'revive': {
+        for (const tr of this.treats) {
+          if (tr.hp <= 0) {
+            tr.hp = tr.maxHp * 0.45;
+            tr.cheerTimer = 2.4;
+            tr.squash = 0.4;
+            this.spawnRing(tr.x, tr.z, '#FB923C', 0.4, 3.4, 0.6);
+            this.spawnBurst(tr.x, 1.0, tr.z, '#FDBA74', 20, 4.5);
+            this.spawnCallout('REBORN!', tr.x, 2.0, tr.z, '#FDBA74', 1.4, true);
+          }
+        }
+        sound.playVictory();
+        break;
+      }
+      case 'decree': {
+        for (const b of foes) {
+          b.stunTimer = Math.max(b.stunTimer, b.isBoss ? 0.8 : 2.0);
+          this.hitFrac(b, 0.35 * str, 0.05 * str, 0, 0, 0);
+        }
+        for (const tr of this.treats) {
+          if (tr.hp > 0) {
+            tr.hp = Math.min(tr.maxHp, tr.hp + tr.maxHp * 0.2);
+            tr.cheerTimer = 1.6;
+            tr.squash = 0.3;
+          }
+        }
+        const bonus = Math.round(100 * str);
+        this.coins += bonus;
+        this.spawnRing(0, 0, '#FACC15', 1, 14, 0.8);
+        this.spawnConfetti(0, 2.2, 0.5, 40);
+        this.showBanner('ROYAL DECREE!', `ALL BUGS BOW • +${bonus} COINS`, 'boss');
+        this.shakeAmp = Math.max(this.shakeAmp, 0.35);
+        sound.playDome();
+        break;
+      }
+    }
+  }
+
+  private updatePowers(dt: number) {
+    for (const k of Object.keys(this.powerCd) as PowerId[]) {
+      const v = this.powerCd[k] || 0;
+      if (v > 0) this.powerCd[k] = Math.max(0, v - dt);
+    }
+    const fx = this.fx;
+    (Object.keys(fx) as (keyof typeof fx)[]).forEach((key) => {
+      if (fx[key] > 0) fx[key] = Math.max(0, fx[key] - dt);
+    });
+
+    if (fx.regen > 0) {
+      for (const tr of this.treats) {
+        if (tr.hp > 0 && tr.hp < tr.maxHp) {
+          tr.hp = Math.min(tr.maxHp, tr.hp + tr.maxHp * 0.035 * dt);
+          if (Math.random() < dt * 3) this.spawnBurst(tr.x + (Math.random() - 0.5), 0.9, tr.z + (Math.random() - 0.5), '#6EE7B7', 1, 1.2);
+        }
+      }
+    }
+
+    for (let i = this.delayed.length - 1; i >= 0; i--) {
+      const d = this.delayed[i];
+      d.t -= dt;
+      if (d.t <= 0) {
+        this.delayed.splice(i, 1);
+        d.fn();
+      }
+    }
+
+    for (let i = this.zones.length - 1; i >= 0; i--) {
+      const zn = this.zones[i];
+      zn.life -= dt;
+      zn.tick -= dt;
+      const fade = Math.max(0, Math.min(1, zn.life / 0.6));
+      const pulse = 0.78 + 0.22 * Math.sin(this.elapsed * 6 + i);
+      zn.mats.forEach((m, k) => (m.opacity = zn.baseOpacity[k] * pulse * fade));
+      zn.root.rotation.y += dt * (zn.kind === 'vortex' ? -3.2 : 0.5);
+      if (zn.kind === 'flame' && Math.random() < dt * 14) {
+        const a = Math.random() * Math.PI * 2;
+        const rr = Math.sqrt(Math.random()) * zn.r;
+        this.spawnParticle(zn.x + Math.cos(a) * rr, 0.1, zn.z + Math.sin(a) * rr, 0, 1.6, 0, 0, 0.5, 0.3, 0.05, Math.random() < 0.5 ? '#FB923C' : '#FDE047', true);
+      }
+      if (zn.kind === 'toxic' && Math.random() < dt * 8) {
+        const a = Math.random() * Math.PI * 2;
+        const rr = Math.sqrt(Math.random()) * zn.r;
+        this.spawnParticle(zn.x + Math.cos(a) * rr, 0.2, zn.z + Math.sin(a) * rr, 0, 0.6, 0, 0, 0.8, 0.25, 0.5, '#A3E635', true);
+      }
+      const doTick = zn.tick <= 0;
+      if (doTick) zn.tick = zn.interval;
+      for (const b of [...this.bugs]) {
+        if (b.hp <= 0 || b.kind === 'golden' || b.ambient) continue;
+        const dx = zn.x - b.x;
+        const dz = zn.z - b.z;
+        const d = Math.hypot(dx, dz);
+        if (d > zn.r + b.radius * 0.4) continue;
+        if (zn.kind === 'vortex') {
+          const pull = (b.isBoss ? 0.9 : 3.4) * zn.str;
+          if (d > 0.2) {
+            b.x += (dx / d) * pull * dt;
+            b.z += (dz / d) * pull * dt;
+          }
+          b.slowTimer = Math.max(b.slowTimer, 0.3);
+          b.slowFactor = Math.min(b.slowFactor, 0.6);
+          if (doTick) this.hitFrac(b, 0.03 * zn.str, 0.004 * zn.str, zn.x, zn.z, 0);
+        } else if (zn.kind === 'slick') {
+          b.slowTimer = Math.max(b.slowTimer, 0.35);
+          b.slowFactor = Math.min(b.slowFactor, b.isBoss ? 0.55 : 0.28);
+          b.glueTimer = Math.max(b.glueTimer, 0.35);
+        } else if (zn.kind === 'flame') {
+          if (doTick) this.hitFrac(b, 0.05 * zn.str, 0.006 * zn.str, zn.x, zn.z, 0);
+        } else if (zn.kind === 'toxic') {
+          b.armorShredTimer = Math.max(b.armorShredTimer, 0.6);
+          b.slowTimer = Math.max(b.slowTimer, 0.4);
+          b.slowFactor = Math.min(b.slowFactor, 0.75);
+          if (doTick) this.hitFrac(b, 0.04 * zn.str, 0.005 * zn.str, zn.x, zn.z, 0);
+        } else if (zn.kind === 'shrink') {
+          b.shrinkTimer = 0.5;
+          b.slowTimer = Math.max(b.slowTimer, 0.4);
+          b.slowFactor = Math.min(b.slowFactor, 0.7);
+        }
+      }
+      if (zn.life <= 0) {
+        this.removeZoneVisual(zn);
+        this.zones.splice(i, 1);
+      }
+    }
   }
 
   public refrostCakes() {
@@ -771,7 +1190,22 @@ export class BuzzOffEngine {
     this.updateCameraFraming();
   }
 
+  private resetPowerState() {
+    for (const z of this.zones) this.removeZoneVisual(z);
+    this.zones = [];
+    this.delayed = [];
+    this.powerCd = {};
+    this.armedPower = null;
+    this.fx = { timeSlow: 0, fear: 0, goldRush: 0, overdrive: 0, regen: 0 };
+  }
+
+  private removeZoneVisual(z: PowerZone) {
+    this.worldGroup.remove(z.root);
+    for (const m of z.mats) m.dispose();
+  }
+
   private clearStage() {
+    this.resetPowerState();
     for (const t of this.treats) {
       t.visual.facePainter.dispose();
       t.visual.hpRingTex.dispose();
@@ -988,7 +1422,7 @@ export class BuzzOffEngine {
 
   private onContextMenu = (e: MouseEvent) => {
     e.preventDefault();
-    if (this.selectedTrapToBuild || this.selectedTrapEntityId !== null) {
+    if (this.armedPower || this.selectedTrapToBuild || this.selectedTrapEntityId !== null) {
       this.clearSelection();
     }
   };
@@ -1004,7 +1438,7 @@ export class BuzzOffEngine {
   private onKeyDown = (e: KeyboardEvent) => {
     if (this.phase === 'playing') {
       if (e.key === 'Escape' || e.key.toLowerCase() === 'p') {
-        if (this.selectedTrapToBuild || this.selectedTrapEntityId !== null) {
+        if (this.armedPower || this.selectedTrapToBuild || this.selectedTrapEntityId !== null) {
           this.clearSelection();
         } else {
           this.setPaused(true);
@@ -1030,6 +1464,11 @@ export class BuzzOffEngine {
         t: 'decoy',
         y: 'vacuum',
       };
+      const pw = POWER_ORDER.find((id) => POWERS[id].hotkey.toLowerCase() === e.key.toLowerCase());
+      if (pw && this.save.unlockedTools.includes(pw)) {
+        this.usePower(pw);
+        return;
+      }
       const tk = trapKeys[e.key.toLowerCase()];
       if (tk && this.save.unlockedTools.includes(tk)) {
         this.selectTrapToBuild(tk);
@@ -1106,6 +1545,12 @@ export class BuzzOffEngine {
     }
 
     if (this.phase !== 'playing') return;
+
+    // 0. Armed power: the tap releases it onto the table
+    if (this.armedPower) {
+      if (this.pointerOnTable) this.firePowerAt(this.armedPower, this.pointerWorld.x, this.pointerWorld.z);
+      return;
+    }
 
     // 1. If placing a trap:
     if (this.selectedTrapToBuild) {
@@ -1221,11 +1666,11 @@ export class BuzzOffEngine {
   private getWeaponStats(id: WeaponId) {
     const def = WEAPONS[id];
     const lvl = this.save.weaponLvls[id] || 1;
-    const rushMult = this.sugarRushTimer > 0 ? 0.72 : 1;
+    const rushMult = (this.sugarRushTimer > 0 ? 0.72 : 1) * (this.fx.overdrive > 0 ? 0.6 : 1);
     return {
       def,
       lvl,
-      damage: (def.baseDamage + (lvl - 1) * def.damagePerLvl) * (this.sugarRushTimer > 0 ? 1.2 : 1),
+      damage: (def.baseDamage + (lvl - 1) * def.damagePerLvl) * (this.sugarRushTimer > 0 ? 1.2 : 1) * (this.fx.overdrive > 0 ? 2 : 1),
       radius: def.radius + (lvl - 1) * def.radiusPerLvl,
       cooldown: def.cooldown * rushMult,
     };
@@ -1379,7 +1824,8 @@ export class BuzzOffEngine {
   ) {
     if (b.hp <= 0) return;
     const effArmor = pierce || b.armorShredTimer > 0 ? 0 : b.armor;
-    const dmg = Math.max(1, rawDmg * (1 - effArmor));
+    const vuln = ((b.vulnTimer ?? 0) > 0 ? 1.5 : 1) * ((b.shrinkTimer ?? 0) > 0 ? 1.6 : 1);
+    const dmg = Math.max(1, rawDmg * (1 - effArmor) * vuln);
     b.hp -= dmg;
     b.flashTimer = 0.11;
     b.flashColor = source === 'zap' ? 0x7dd3fc : 0xffffff;
@@ -1439,7 +1885,7 @@ export class BuzzOffEngine {
     const bountyMult = 1 + (this.save.empireLvls.bounty || 0) * 0.15;
     const comboMult = 1 + Math.min(0.6, Math.floor(this.combo / 4) * 0.12);
     const sourceMult = source === 'golden' ? 2.0 : source === 'vac' ? 1.35 : source === 'zap' ? 1.2 : 1.0;
-    const rushMult = this.sugarRushTimer > 0 ? 2.0 : 1.0;
+    const rushMult = (this.sugarRushTimer > 0 ? 2.0 : 1.0) * (this.fx.goldRush > 0 ? 2.0 : 1.0);
     const totalCoins = Math.max(1, Math.round(b.reward * bountyMult * comboMult * sourceMult * rushMult));
     this.killCoinTotal += totalCoins;
 
@@ -1592,6 +2038,8 @@ export class BuzzOffEngine {
         for (const tr of this.treats) tr.visual.dome.visible = false;
       }
     }
+
+    this.updatePowers(dt);
 
     if (this.comboTimer > 0) {
       this.comboTimer -= dt;
@@ -1824,8 +2272,17 @@ export class BuzzOffEngine {
       this.rangeRing.visible = false;
     }
 
+    // Armed power: show its blast radius under the pointer
+    if (this.armedPower && this.pointerOnTable) {
+      const pd = POWERS[this.armedPower];
+      this.rangeRing.visible = true;
+      this.rangeRing.position.set(this.pointerWorld.x, 0.05, this.pointerWorld.z);
+      this.rangeRing.scale.setScalar(pd.radius);
+      this.rangeRingMat.color.set(pd.color);
+    }
+
     // Desktop subtle weapon radius cursor ring
-    if (!this.pointerIsTouch && this.pointerOnTable && !building && this.phase === 'playing') {
+    if (!this.pointerIsTouch && this.pointerOnTable && !building && !this.armedPower && this.phase === 'playing') {
       const st = this.getWeaponStats(this.activeWeapon);
       this.cursorRing.visible = true;
       this.cursorRing.position.set(this.pointerWorld.x, 0.045, this.pointerWorld.z);
@@ -2040,6 +2497,8 @@ export class BuzzOffEngine {
       if (b.armorShredTimer > 0) b.armorShredTimer -= dt;
       if (b.hasteTimer > 0) b.hasteTimer -= dt;
       if (b.squashTimer > 0) b.squashTimer -= dt;
+      if ((b.vulnTimer ?? 0) > 0) b.vulnTimer = (b.vulnTimer ?? 0) - dt;
+      if ((b.shrinkTimer ?? 0) > 0) b.shrinkTimer = (b.shrinkTimer ?? 0) - dt;
 
       // Hit flash
       if (b.flashTimer > 0) {
@@ -2168,7 +2627,8 @@ export class BuzzOffEngine {
       }
 
       // Movement
-      const speedMult = (b.stunTimer > 0 ? 0 : 1) * b.slowFactor * (b.hasteTimer > 0 ? 1.38 : 1);
+      const speedMult =
+        (b.stunTimer > 0 ? 0 : 1) * b.slowFactor * (b.hasteTimer > 0 ? 1.38 : 1) * (this.fx.timeSlow > 0 ? 0.4 : 1);
       if (b.dashTimer > 0 && b.stunTimer <= 0) {
         b.dashTimer -= dt;
         b.x += b.dashDirX * b.speed * 2.45 * dt;
@@ -2179,6 +2639,7 @@ export class BuzzOffEngine {
         else if (b.kind === 'fly' || b.kind === 'moth') weave = Math.sin(b.phase * 0.7) * 0.45;
         else if (b.kind === 'mosquito') weave = Math.sin(b.phase * 0.85) * 0.3;
         else if (b.kind === 'firefly') weave = Math.sin(b.phase * 0.9) * 0.5;
+        else if (b.kind === 'bat') weave = Math.sin(b.phase * 1.1) * 0.55;
         else if (b.kind === 'dragonfly' || b.kind === 'jellyfish') weave = Math.sin(b.phase * 0.8) * 0.22;
         const mx = nx - nz * weave;
         const mz = nz + nx * weave;
@@ -2187,7 +2648,7 @@ export class BuzzOffEngine {
         b.z += (mz / ml) * b.speed * speedMult * dt;
       } else if (dist <= stopR + 0.12 && b.stunTimer <= 0) {
         // Bite target!
-        b.biteTimer -= dt * (b.slowFactor < 0.6 ? 0.65 : 1);
+        b.biteTimer -= dt * (b.slowFactor < 0.6 ? 0.65 : 1) * (this.fx.timeSlow > 0 ? 0.45 : 1);
         if (b.biteTimer <= 0) {
           b.biteTimer = b.biteInterval;
           if (decoyTarget) {
@@ -2246,6 +2707,14 @@ export class BuzzOffEngine {
         }
       }
 
+      // Party Horn: everyone flees from the cakes
+      if (this.fx.fear > 0 && !b.ambient) {
+        const k = b.isBoss ? 0.5 : 1;
+        b.x -= nx * b.speed * 2.3 * k * dt;
+        b.z -= nz * b.speed * 2.3 * k * dt;
+        b.biteTimer = Math.max(b.biteTimer, 0.4);
+      }
+
       // Apply knockback/wind velocity with smooth damping
       b.x += b.vx * dt;
       b.z += b.vz * dt;
@@ -2274,7 +2743,8 @@ export class BuzzOffEngine {
       // Squash feedback
       const sq = b.squashTimer > 0 ? 0.62 : 1;
       const sw = b.squashTimer > 0 ? 1.28 : 1;
-      b.visual.body.scale.set(b.scale * sw, b.scale * sq, b.scale * sw);
+      const shr = (b.shrinkTimer ?? 0) > 0 ? 0.74 : 1;
+      b.visual.body.scale.set(b.scale * sw * shr, b.scale * sq * shr, b.scale * sw * shr);
 
       // Stun & boss ring
       b.visual.stunRing.visible = b.stunTimer > 0;
@@ -2306,7 +2776,7 @@ export class BuzzOffEngine {
     // Signature creatures animate themselves (worm wiggle, claw snap, tentacles, glow…)
     if (b.visual.anim) b.visual.anim(this.elapsed + b.phase);
     if (b.visual.wings.length >= 2) {
-      const flapSpeed = b.kind === 'moth' ? 18 : b.kind === 'dragon' ? 13 : b.kind === 'cicada' ? 46 : 38;
+      const flapSpeed = b.kind === 'moth' ? 18 : b.kind === 'dragon' ? 13 : b.kind === 'cicada' ? 46 : b.kind === 'bat' ? 22 : b.kind === 'queenbee' ? 54 : 38;
       const flap = Math.sin(this.elapsed * flapSpeed + b.phase) * 0.62;
       b.visual.wings[0].rotation.z = flap;
       b.visual.wings[1].rotation.z = -flap;
@@ -2903,6 +3373,14 @@ export class BuzzOffEngine {
       hint = 'TAP A + PAD TO PLACE';
     }
 
+    const powerCd = {} as Record<PowerId, number>;
+    const powerUsable = {} as Record<PowerId, boolean>;
+    for (const pid of POWER_ORDER) {
+      powerCd[pid] = this.powerCd[pid] || 0;
+      powerUsable[pid] = this.canUsePowerNow(pid);
+    }
+    if (this.phase === 'playing' && this.armedPower) hint = `TAP THE TABLE: ${POWERS[this.armedPower].name.toUpperCase()}!`;
+
     const cdFrac = {} as Record<WeaponId, number>;
     for (const id of WEAPON_ORDER) {
       const maxCd = this.getWeaponStats(id).cooldown || 0.1;
@@ -2935,6 +3413,10 @@ export class BuzzOffEngine {
       domeCooldown: this.domeCd,
       domeActive: this.domeTimer > 0,
       domeCost: DOME_GADGET.cost,
+      powerCd,
+      powerUsable,
+      armedPower: this.armedPower,
+      activeFx: { ...this.fx },
       refrostCost: this.getRefrostCost(),
       canRefrost: this.canRefrost(),
       boss: bossBug && bossBug.bossDef
