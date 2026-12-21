@@ -10,6 +10,9 @@ import { buildNewTreat } from './treatsNew';
 import { buildNewEnvironment } from './envNew';
 import { buildExtraTreat } from './treatsExtra';
 import { buildExtraEnvironment } from './envExtra';
+import { buildNewTrapVisual, buildNewWeaponProp } from './gearMeshes';
+import { NEW_TRAP_ORDER, NEW_WEAPON_ORDER } from './gear';
+import type { NewTrapId, NewWeaponId } from './types';
 
 function mat(color: string | number, roughness = 0.45, metalness = 0.05, extra?: THREE.MeshStandardMaterialParameters) {
   return new THREE.MeshStandardMaterial({ color, roughness, metalness, ...extra });
@@ -1810,6 +1813,7 @@ export interface TrapVisual {
 }
 
 export function buildTrapVisual(trapId: TrapId, tier: number): TrapVisual {
+  if (NEW_TRAP_ORDER.includes(trapId as NewTrapId)) return buildNewTrapVisual(trapId as NewTrapId, tier);
   const root = new THREE.Group();
   const head = new THREE.Group();
   root.add(head);
@@ -1998,6 +2002,7 @@ export function buildTrapVisual(trapId: TrapId, tier: number): TrapVisual {
 }
 
 export function buildWeaponProp(id: WeaponId): THREE.Group {
+  if (NEW_WEAPON_ORDER.includes(id as NewWeaponId)) return buildNewWeaponProp(id as NewWeaponId);
   const g = new THREE.Group();
   if (id === 'swatter' || id === 'golden') {
     const isGold = id === 'golden';

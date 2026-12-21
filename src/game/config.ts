@@ -6,7 +6,6 @@ import {
   EmpireUpgradeId,
   GadgetDef,
   LevelConfig,
-  PowerId,
   SaveData,
   SpawnGroup,
   ToolId,
@@ -16,13 +15,13 @@ import {
   WeaponDef,
   WeaponId,
 } from './types';
-import { POWER_ORDER, POWERS } from './powers';
+import { NEW_GEAR_UNLOCKS, NEW_TRAP_ORDER, NEW_TRAPS, NEW_WEAPON_ORDER, NEW_WEAPONS } from './gear';
 
 export const TABLE_W = 13.6;
 export const TABLE_D = 9.4;
 
-export const WEAPON_ORDER: WeaponId[] = ['swatter', 'spray', 'racket', 'chancla', 'golden'];
-export const TRAP_ORDER: TrapId[] = ['glue', 'fan', 'zapper', 'coil', 'decoy', 'vacuum'];
+export const WEAPON_ORDER: WeaponId[] = ['swatter', 'spray', 'racket', 'chancla', 'golden', ...NEW_WEAPON_ORDER];
+export const TRAP_ORDER: TrapId[] = ['glue', 'fan', 'zapper', 'coil', 'decoy', 'vacuum', ...NEW_TRAP_ORDER];
 export const EMPIRE_ORDER: EmpireUpgradeId[] = [
   'richStart',
   'interest',
@@ -32,6 +31,7 @@ export const EMPIRE_ORDER: EmpireUpgradeId[] = [
 ];
 
 export const WEAPONS: Record<WeaponId, WeaponDef> = {
+  ...NEW_WEAPONS,
   swatter: {
     id: 'swatter',
     name: 'Fly Swatter',
@@ -49,6 +49,9 @@ export const WEAPONS: Record<WeaponId, WeaponDef> = {
     armorPierce: false,
     maxMetaLvl: 5,
     upgradeCosts: [65, 130, 230, 380],
+    durability: 70,
+    hitCost: 1,
+    refillCost: 40,
   },
   spray: {
     id: 'spray',
@@ -67,6 +70,9 @@ export const WEAPONS: Record<WeaponId, WeaponDef> = {
     armorPierce: false,
     maxMetaLvl: 5,
     upgradeCosts: [80, 155, 260, 420],
+    durability: 80,
+    hitCost: 0.2,
+    refillCost: 55,
   },
   racket: {
     id: 'racket',
@@ -85,6 +91,9 @@ export const WEAPONS: Record<WeaponId, WeaponDef> = {
     armorPierce: true,
     maxMetaLvl: 5,
     upgradeCosts: [110, 200, 330, 500],
+    durability: 42,
+    hitCost: 1,
+    refillCost: 70,
   },
   chancla: {
     id: 'chancla',
@@ -103,6 +112,9 @@ export const WEAPONS: Record<WeaponId, WeaponDef> = {
     armorPierce: true,
     maxMetaLvl: 5,
     upgradeCosts: [150, 260, 420, 640],
+    durability: 18,
+    hitCost: 1,
+    refillCost: 85,
   },
   golden: {
     id: 'golden',
@@ -121,10 +133,14 @@ export const WEAPONS: Record<WeaponId, WeaponDef> = {
     armorPierce: true,
     maxMetaLvl: 5,
     upgradeCosts: [240, 390, 580, 850],
+    durability: 46,
+    hitCost: 1,
+    refillCost: 110,
   },
 };
 
 export const TRAPS: Record<TrapId, TrapDef> = {
+  ...NEW_TRAPS,
   glue: {
     id: 'glue',
     name: 'Sticky Glue',
@@ -139,6 +155,7 @@ export const TRAPS: Record<TrapId, TrapDef> = {
     basePower: 11, // DPS while stuck
     maxMetaLvl: 4,
     metaCosts: [70, 150, 280],
+    durability: 122,
   },
   fan: {
     id: 'fan',
@@ -154,6 +171,7 @@ export const TRAPS: Record<TrapId, TrapDef> = {
     basePower: 5.6, // push strength
     maxMetaLvl: 4,
     metaCosts: [90, 180, 320],
+    durability: 122,
   },
   zapper: {
     id: 'zapper',
@@ -169,6 +187,7 @@ export const TRAPS: Record<TrapId, TrapDef> = {
     basePower: 38, // zap dmg
     maxMetaLvl: 4,
     metaCosts: [115, 220, 380],
+    durability: 108,
   },
   coil: {
     id: 'coil',
@@ -184,6 +203,7 @@ export const TRAPS: Record<TrapId, TrapDef> = {
     basePower: 22, // aura DPS
     maxMetaLvl: 4,
     metaCosts: [120, 230, 390],
+    durability: 122,
   },
   decoy: {
     id: 'decoy',
@@ -199,6 +219,7 @@ export const TRAPS: Record<TrapId, TrapDef> = {
     basePower: 150, // decoy HP (also blasts!)
     maxMetaLvl: 4,
     metaCosts: [140, 260, 420],
+    durability: 150,
   },
   vacuum: {
     id: 'vacuum',
@@ -214,6 +235,7 @@ export const TRAPS: Record<TrapId, TrapDef> = {
     basePower: 42, // DPS + slurp execute
     maxMetaLvl: 4,
     metaCosts: [165, 300, 480],
+    durability: 122,
   },
 };
 
@@ -288,7 +310,7 @@ export function getToolMeta(id: ToolId): {
   tag: string;
   color: string;
   accent: string;
-  category: 'WEAPON' | 'TRAP' | 'GADGET' | 'POWER';
+  category: 'WEAPON' | 'TRAP' | 'GADGET';
 } {
   if (id in WEAPONS) {
     const w = WEAPONS[id as WeaponId];
@@ -297,10 +319,6 @@ export function getToolMeta(id: ToolId): {
   if (id in TRAPS) {
     const t = TRAPS[id as TrapId];
     return { ...t, category: 'TRAP' };
-  }
-  if (id in POWERS) {
-    const p = POWERS[id as PowerId];
-    return { ...p, category: 'POWER' };
   }
   return { ...DOME_GADGET, category: 'GADGET' };
 }
@@ -2707,10 +2725,10 @@ function addMiniSquad(level: LevelConfig) {
 }
 LEVELS.forEach(addMiniSquad);
 
-/** Stages 11-30 each unlock one brand-new POWER (stages 1-10 unlock the classic tools). */
-for (const pid of POWER_ORDER) {
-  const lv = LEVELS.find((l) => l.id === POWERS[pid].unlockAfterLevel);
-  if (lv) lv.unlockTool = pid;
+/** Stages 11-30 each unlock one brand-new weapon or trap (stages 1-10 unlock the classic tools). */
+for (const [stage, gearId] of Object.entries(NEW_GEAR_UNLOCKS)) {
+  const lv = LEVELS.find((l) => l.id === Number(stage));
+  if (lv) lv.unlockTool = gearId;
 }
 
 /** Endless Frenzy always sits right after the last campaign stage. */
@@ -2829,23 +2847,9 @@ export function createDefaultSave(): SaveData {
     stars: {},
     bankCash: 0,
     totalKills: 0,
-    weaponLvls: {
-      swatter: 1,
-      spray: 1,
-      racket: 1,
-      chancla: 1,
-      golden: 1,
-    },
-    trapLvls: {
-      glue: 1,
-      fan: 1,
-      zapper: 1,
-      coil: 1,
-      decoy: 1,
-      vacuum: 1,
-    },
+    weaponLvls: Object.fromEntries(WEAPON_ORDER.map((id) => [id, 1])) as SaveData['weaponLvls'],
+    trapLvls: Object.fromEntries(TRAP_ORDER.map((id) => [id, 1])) as SaveData['trapLvls'],
     domeLvl: 1,
-    powerLvls: Object.fromEntries(POWER_ORDER.map((id) => [id, 1])) as SaveData['powerLvls'],
     empireLvls: {
       richStart: 0,
       interest: 0,
@@ -2866,6 +2870,7 @@ export const MEME_WORDS = {
   goldenkill: ['KA-CHING!', 'ROYAL BONK!', 'BLING!', 'JACKPOT!'],
   spraykill: ['COUGH!', 'FRESH!', 'FUMIGATED!', 'POOF!'],
   vackill: ['YOINK!', 'SLURP!', 'GULP!'],
+  gearkill: ['BOOM!', 'WIPED!', 'GONE!', 'NEXT!', 'CRISPY!', 'ZOINKS!'],
   bosskill: ['CHONK DOWN!', 'GG EZ!', 'CAKE SAVED!'],
   juke: ['NOPE!', 'SKRRT!', 'WHOA!'],
   bite: ['OUCH!', 'HEY!', 'MY FROSTING!', 'BRO?!'],

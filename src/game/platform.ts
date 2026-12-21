@@ -9,7 +9,6 @@ import {
   WEAPON_ORDER,
   WEAPONS,
 } from './config';
-import { POWER_ORDER, POWERS } from './powers';
 import { SaveData, ToolId } from './types';
 
 const SAVE_KEY = 'buzz_off_cake_guard_save_v1';
@@ -44,7 +43,6 @@ export const platformBridge = {
         stars: { ...fallback.stars, ...(parsed.stars || {}) },
         weaponLvls: { ...fallback.weaponLvls, ...(parsed.weaponLvls || {}) },
         trapLvls: { ...fallback.trapLvls, ...(parsed.trapLvls || {}) },
-        powerLvls: { ...fallback.powerLvls, ...(parsed.powerLvls || {}) },
         empireLvls: { ...fallback.empireLvls, ...(parsed.empireLvls || {}) },
         unlockedTools,
       };
@@ -60,11 +58,14 @@ export const platformBridge = {
       // stage 25 continue straight into the new stage 26.
       const clearedStage25 = (merged.stars[25] || 0) > 0;
       if (clearedStage25 && merged.unlockedLevel < 26) merged.unlockedLevel = 26;
-      // Migration: stages 11-30 now each unlock a brand-new power. Grant the ones for stages
-      // the player has already cleared.
-      for (const pid of POWER_ORDER) {
-        if ((merged.stars[POWERS[pid].unlockAfterLevel] || 0) > 0 && !merged.unlockedTools.includes(pid)) {
-          merged.unlockedTools.push(pid);
+      // Migration: the old "Powers" system is gone. Drop any power ids from the save and grant the
+      // weapon/trap that belongs to every stage the player has already cleared.
+      delete (merged as unknown as Record<string, unknown>).powerLvls;
+      const validTools = new Set<string>([...WEAPON_ORDER, ...TRAP_ORDER, 'dome']);
+      merged.unlockedTools = merged.unlockedTools.filter((t) => validTools.has(t));
+      for (const lv of LEVELS) {
+        if (lv.unlockTool && (merged.stars[lv.id] || 0) > 0 && !merged.unlockedTools.includes(lv.unlockTool)) {
+          merged.unlockedTools.push(lv.unlockTool);
         }
       }
       merged.unlockedLevel = Math.min(Math.max(1, merged.unlockedLevel), LEVELS.length);
@@ -107,12 +108,6 @@ export function canAffordAnyUpgrade(save: SaveData): boolean {
   }
   if (save.unlockedTools.includes('dome') && save.domeLvl < DOME_GADGET.maxMetaLvl) {
     if (cash >= DOME_GADGET.metaCosts[save.domeLvl - 1]) return true;
-  }
-  for (const id of POWER_ORDER) {
-    if (!save.unlockedTools.includes(id)) continue;
-    const pw = POWERS[id];
-    const lvl = save.powerLvls?.[id] || 1;
-    if (lvl < pw.maxMetaLvl && cash >= pw.metaCosts[lvl - 1]) return true;
   }
   for (const id of EMPIRE_ORDER) {
     const e = EMPIRE_UPGRADES[id];

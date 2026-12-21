@@ -10,10 +10,10 @@ BUZZ OFF CAKE (a.k.a. *BUZZ OFF! — Cake Guard*) is a colourful 3D tower-defens
 - **30 unique bosses** – every boss is a completely different creature with its own 3D model (worm, snail, scorpion, spider, cobra, dragon…), silly accessories and special abilities (dash, summon, hop, boost, empress rage…).
 - **Mini-bosses in the waves** – each stage's boss creature also marches in that stage's regular waves as a small, much weaker version.
 - **Endless Frenzy** mode – unlocked after beating stage 25, with an infinite swarm and rotating bosses.
-- **20 Powers** – stages 11-30 each unlock one brand-new, completely different special ability (Frost Blast, Cherry Bomb, Time Warp, Laser Lane, Sugar Vortex, Thunder Storm, Phoenix Candle, Royal Decree…). They live in the scrollable tool belt at the bottom (no more side dock) next to the weapons & traps, and also work with hotkeys; upgrade them in the shop.
-- **5 weapons** – Fly Swatter, NOPE-X Spray, Zap Racket, La Chancla and the Golden Swatter.
-- **6 traps + 1 gadget** – Sticky Glue, Turbo Fan, UV Bug Lamp, Citronella Coil, Honey Decoy, Mini-Vac and the Glass Dome.
-- **A new tool after EVERY stage** – clearing each of the 30 stages adds one more, completely different tool to the bottom tool belt (scrollable with touch, mouse wheel or arrows).
+- **Gear is NOT unlimited** – every weapon has a *charge* gauge that only burns when it actually hits bugs, and every trap has *durability* that only wears while it is working on bugs (a Poison Cake / Honey Decoy is its own HP: once eaten it is gone; a Tesla Coil loses energy with every zap; a Candy Mine has a few blasts). Spent traps fall apart and free their pad; empty weapons can be refilled with coins (you also get a free partial recharge between waves) and damaged traps can be repaired from the trap pill. Upgrading a trap refills it.
+- **15 weapons** – Fly Swatter, NOPE-X Spray, Zap Racket, La Chancla, Golden Swatter, then (stages 11-29, every other stage) Frost Blaster, Cherry Bomb, Laser Lane, Shrink Ray, Bug Sniper, Thunder Wand, Party Horn, Chrono Clock, Rolling Pin and Royal Scepter.
+- **16 traps + 1 gadget** – Sticky Glue, Turbo Fan, UV Bug Lamp, Citronella Coil, Honey Decoy, Mini-Vac, then (stages 12-30, every other stage) Poison Cake, Tesla Coil, Syrup Pit, Flambé Burner, Toxic Fogger, Sugar Vortex, Candy Mine, Frosting Fountain, Laser Turret and Phoenix Candle – plus the Glass Dome.
+- **A new weapon or trap after EVERY stage** – clearing each of the 30 stages adds one more, more special tool to the bottom tool belt (scrollable with touch, mouse wheel or arrows). The old Powers system has been removed.
 - **Party clock & stale cakes** – every stage has a time limit (shown next to the wave counter); when it runs out the cakes are lost. Cakes also slowly go stale while a wave is running (twice as fast in the final 20% of the clock), so stages and Endless Frenzy can never drag on forever. Finishing early pays a speed bonus.
 - **Bakery shop & Empire upgrades** – spend the cash you earn on permanent upgrades.
 - **Combos & Sugar Rush fever**, golden bonus bugs, star ratings (1-3 ★ per stage).
@@ -67,7 +67,7 @@ BUZZ OFF CAKE (a.k.a. *BUZZ OFF! — Cake Guard*) is a colourful 3D tower-defens
 
 | Key                 | Action                                  |
 | ------------------- | --------------------------------------- |
-| `1` – `5`           | Select weapon                           |
+| `1` – `9`           | Select weapon (first nine)              |
 | `Q W E R T Y`       | Select trap (Glue, Fan, UV Lamp, Coil, Decoy, Vac) |
 
 ## 🧰 Tech stack
@@ -116,7 +116,8 @@ npm run preview
 │   │   ├── treatsExtra.ts    # Cakes for stages 16-25
 │   │   ├── envExtra.ts       # Scenery for stages 16-25
 │   │   ├── texturesExtra.ts  # Table & floor textures, stages 16-25
-│   │   ├── powers.ts         # The 20 unlockable Powers (stages 11-30)
+│   │   ├── gear.ts           # Weapons & traps unlocked on stages 11-30 (+ unlock table)
+│   │   ├── gearMeshes.ts     # 3D models for the 20 new weapons & traps
 │   │   ├── creaturesC.ts     # Unique boss/mini creatures, stages 26-30
 │   │   ├── treatsNew.ts / envNew.ts / texturesNew.ts  # Cakes, scenery & textures, stages 26-30
 │   │   ├── textures.ts       # Canvas-generated textures & cake faces

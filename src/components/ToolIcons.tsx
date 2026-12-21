@@ -1,6 +1,6 @@
 import React from 'react';
-import { EmpireUpgradeId, PowerId, ToolId, TreatMood } from '../game/types';
-import { PowerIcon } from './PowerIcons';
+import { EmpireUpgradeId, ToolId, TreatMood } from '../game/types';
+import { GearIcon, GearId } from './GearIcons';
 
 const INK = '#2B1810';
 
@@ -207,8 +207,8 @@ export const ToolIcon: React.FC<{ id: ToolId; className?: string }> = ({ id, cla
         </svg>
       );
     default:
-      // Stages 11-30 unlock POWERS, drawn as themed sticker badges
-      return <PowerIcon id={id as PowerId} className={className} />;
+      // Stages 11-30 unlock brand-new weapons & traps, drawn as themed sticker badges
+      return <GearIcon id={id as GearId} className={className} />;
   }
 };
 

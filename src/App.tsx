@@ -10,6 +10,7 @@ import {
   Shield,
   Skull,
   Trash2,
+  Wrench,
   Volume2,
   VolumeX,
   X,
@@ -23,7 +24,6 @@ import {
   TitleOverlay,
 } from './components/Overlays';
 import { CoinIcon, MoodFaceIcon, ToolIcon } from './components/ToolIcons';
-import { PowerIcon } from './components/PowerIcons';
 import { sound } from './game/audio';
 import {
   DOME_GADGET,
@@ -36,19 +36,17 @@ import {
   WEAPONS,
 } from './game/config';
 import { BuzzOffEngine } from './game/engine';
-import { POWER_ORDER, POWERS } from './game/powers';
 import { platformBridge } from './game/platform';
 import {
   EmpireUpgradeId,
   HudSnapshot,
   LevelResult,
-  PowerId,
   SaveData,
   TrapId,
   WeaponId,
 } from './game/types';
 
-const TRAP_HOTKEYS: Record<TrapId, string> = {
+const TRAP_HOTKEYS: Partial<Record<TrapId, string>> = {
   glue: 'Q',
   fan: 'W',
   zapper: 'E',
@@ -146,21 +144,6 @@ export function App() {
     });
   };
 
-  const buyPower = (id: PowerId) => {
-    const p = POWERS[id];
-    const lvl = save.powerLvls?.[id] || 1;
-    if (lvl >= p.maxMetaLvl) return;
-    const cost = p.metaCosts[lvl - 1];
-    if (save.bankCash < cost) return;
-    sound.unlock();
-    sound.playCashRegister();
-    commitSave({
-      ...save,
-      bankCash: save.bankCash - cost,
-      powerLvls: { ...save.powerLvls, [id]: lvl + 1 },
-    });
-  };
-
   const buyDome = () => {
     const lvl = save.domeLvl || 1;
     if (lvl >= DOME_GADGET.maxMetaLvl) return;
@@ -211,10 +194,9 @@ export function App() {
   const unlockedWeapons = WEAPON_ORDER.filter((id) => save.unlockedTools.includes(id));
   const unlockedTraps = TRAP_ORDER.filter((id) => save.unlockedTools.includes(id));
   const hasDome = save.unlockedTools.includes('dome');
-  const unlockedPowers = POWER_ORDER.filter((id) => save.unlockedTools.includes(id));
   const isPlaying = hud?.phase === 'playing';
   const allMuted = save.sfxMuted && save.musicMuted;
-  const toolCount = unlockedWeapons.length + unlockedTraps.length + unlockedPowers.length + (hasDome ? 1 : 0);
+  const toolCount = unlockedWeapons.length + unlockedTraps.length + (hasDome ? 1 : 0);
 
   useEffect(() => {
     updateDockScroll();
@@ -231,40 +213,91 @@ export function App() {
     const w = WEAPONS[id];
     const active = hud.activeWeapon === id && !hud.selectedTrapToBuild;
     const cd = hud.weaponCooldowns[id] || 0;
+    const charge = hud.weaponCharge[id] ?? 1;
+    const refill = hud.weaponRefill[id] ?? 0;
+    const empty = charge <= 0.001;
+    const canRefill = refill > 0 && hud.coins >= refill;
     return (
       <button
         key={id}
-        onClick={() => engineRef.current?.selectWeapon(id)}
-        title={`${w.name} (${idx + 1})`}
-        className={`relative shrink-0 flex flex-col items-center justify-center rounded-2xl border-[2.5px] border-[#2B1810] w-[50px] h-[56px] sm:w-[62px] sm:h-[64px] ${id === 'spray' ? 'pb-1' : ''} transition-transform cursor-pointer overflow-hidden ${
-          active
+        onClick={() => {
+          if (empty) {
+            if (refill > 0) engineRef.current?.refillWeapon(id);
+            return;
+          }
+          engineRef.current?.selectWeapon(id);
+        }}
+        title={`${w.name}${idx < 9 ? ` (${idx + 1})` : ''} — ${Math.round(charge * 100)}% charge${
+          refill > 0 ? ` • refill ${refill} coins` : ''
+        }`}
+        className={`relative shrink-0 flex flex-col items-center justify-center rounded-2xl border-[2.5px] border-[#2B1810] w-[50px] h-[56px] sm:w-[62px] sm:h-[64px] ${id === 'spray' ? 'pb-2' : 'pb-1'} transition-transform cursor-pointer overflow-hidden ${
+          empty
+            ? 'bg-[#EAE2D6] shadow-[0_2px_0_#2B1810]'
+            : active
             ? 'bg-[#FFD166] -translate-y-1 shadow-[0_4px_0_#2B1810] ring-2 ring-[#FF4D6D]'
             : 'bg-[#FFF9EE] hover:-translate-y-0.5 shadow-[0_3px_0_#2B1810]'
         }`}
       >
         {/* Cooldown sweep */}
-        {cd > 0.02 && id !== 'spray' && (
+        {cd > 0.02 && id !== 'spray' && !empty && (
           <div
             className="absolute inset-x-0 bottom-0 bg-[#2B1810]/35 pointer-events-none"
             style={{ height: `${Math.round(cd * 100)}%` }}
           />
         )}
-        {/* Spray fuel bar */}
+        {/* Spray pressure bar */}
         {id === 'spray' && (
-          <div className="absolute bottom-0 inset-x-0 h-1.5 bg-[#2B1810]/20">
+          <div className="absolute bottom-[7px] inset-x-0 h-1 bg-[#2B1810]/20">
             <div
               className="h-full bg-[#14B8A6] transition-[width] duration-75"
               style={{ width: `${Math.round(hud.sprayFuel * 100)}%` }}
             />
           </div>
         )}
-        <span className="hidden md:block absolute top-0.5 left-1.5 text-[9px] font-black text-[#6B4F3F]">
-          {idx + 1}
-        </span>
-        <ToolIcon id={id} className="w-8 h-8 sm:w-9 sm:h-9 relative z-10" />
+        {/* Weapon charge (burns only when it hits bugs) */}
+        <div className="absolute bottom-0 inset-x-0 h-[7px] bg-[#2B1810]/25 border-t border-[#2B1810]/60">
+          <div
+            className="h-full transition-[width] duration-100"
+            style={{
+              width: `${Math.round(charge * 100)}%`,
+              backgroundColor: charge > 0.5 ? '#22C55E' : charge > 0.2 ? '#F59E0B' : '#EF4444',
+            }}
+          />
+        </div>
+        {idx < 9 && (
+          <span className="hidden md:block absolute top-0.5 left-1.5 text-[9px] font-black text-[#6B4F3F]">
+            {idx + 1}
+          </span>
+        )}
+        <div className={empty ? 'opacity-40 grayscale' : ''}>
+          <ToolIcon id={id} className="w-7 h-7 sm:w-8 sm:h-8 relative z-10" />
+        </div>
         <span className="font-display text-[9px] sm:text-[10px] font-bold leading-none mt-0.5 relative z-10">
-          {w.shortName}
+          {empty ? (
+            <span className={`inline-flex items-center gap-0.5 ${canRefill ? 'text-[#15803D]' : 'text-[#B91C1C]'}`}>
+              <CoinIcon className="w-2.5 h-2.5" />
+              {refill}
+            </span>
+          ) : (
+            w.shortName
+          )}
         </span>
+        {/* Quick top-up when the gauge is getting low */}
+        {!empty && refill > 0 && charge < 0.6 && (
+          <span
+            role="button"
+            aria-label={`Refill ${w.name}`}
+            onClick={(e) => {
+              e.stopPropagation();
+              engineRef.current?.refillWeapon(id);
+            }}
+            className={`absolute top-0 right-0 z-20 rounded-bl-lg border-l-2 border-b-2 border-[#2B1810] px-1 text-[8px] font-black leading-[13px] ${
+              canRefill ? 'bg-[#4ADE80] text-[#14532D]' : 'bg-[#FCA5A5] text-[#7F1D1D]'
+            }`}
+          >
+            +{refill}
+          </span>
+        )}
       </button>
     );
   };
@@ -279,7 +312,7 @@ export function App() {
         key={id}
         disabled={!canAfford && !selected}
         onClick={() => engineRef.current?.selectTrapToBuild(id)}
-        title={`${t.name} — ${t.cost} coins (${TRAP_HOTKEYS[id]})`}
+        title={`${t.name} — ${t.cost} coins${TRAP_HOTKEYS[id] ? ` (${TRAP_HOTKEYS[id]})` : ''}`}
         className={`relative shrink-0 flex flex-col items-center justify-center rounded-2xl border-[2.5px] border-[#2B1810] w-[50px] h-[56px] sm:w-[62px] sm:h-[64px] transition-transform ${
           selected
             ? 'bg-[#4ADE80] -translate-y-1 shadow-[0_4px_0_#2B1810] ring-2 ring-[#15803D] cursor-pointer'
@@ -288,9 +321,11 @@ export function App() {
             : 'bg-[#EAE2D6] opacity-55 grayscale-[0.4] shadow-[0_2px_0_#2B1810] cursor-not-allowed'
         }`}
       >
-        <span className="hidden md:block absolute top-0.5 left-1.5 text-[9px] font-black text-[#6B4F3F]">
-          {TRAP_HOTKEYS[id]}
-        </span>
+        {TRAP_HOTKEYS[id] && (
+          <span className="hidden md:block absolute top-0.5 left-1.5 text-[9px] font-black text-[#6B4F3F]">
+            {TRAP_HOTKEYS[id]}
+          </span>
+        )}
         <ToolIcon id={id} className="w-7 h-7 sm:w-8 sm:h-8" />
         <span className="inline-flex items-center gap-0.5 font-display text-[10px] sm:text-[11px] font-bold leading-none mt-0.5">
           <CoinIcon className="w-3 h-3" />
@@ -300,61 +335,9 @@ export function App() {
     );
   };
 
-  const renderPowerBtn = (id: PowerId) => {
-    if (!hud) return null;
-    const p = POWERS[id];
-    const lvl = save.powerLvls?.[id] || 1;
-    const maxCd = p.cooldown * (1 - (lvl - 1) * 0.07);
-    const cd = hud.powerCd[id] || 0;
-    const frac = Math.min(1, cd / maxCd);
-    const armed = hud.armedPower === id;
-    const afford = hud.coins >= p.cost;
-    const usable = hud.powerUsable[id] && afford;
-    return (
-      <button
-        key={id}
-        onClick={() => engineRef.current?.usePower(id)}
-        title={`${p.name} — ${p.tag} (${p.cost > 0 ? `${p.cost} coins, ` : ''}key ${p.hotkey})`}
-        className={`relative shrink-0 w-[50px] h-[56px] sm:w-[62px] sm:h-[64px] rounded-2xl border-[2.5px] border-[#2B1810] flex flex-col items-center justify-center overflow-hidden transition-transform ${
-          armed
-            ? 'bg-[#4ADE80] -translate-y-1 shadow-[0_4px_0_#2B1810] ring-2 ring-[#15803D] cursor-pointer'
-            : usable
-            ? 'bg-[#FFF9EE] hover:-translate-y-0.5 shadow-[0_3px_0_#2B1810] cursor-pointer'
-            : 'bg-[#EAE2D6] shadow-[0_2px_0_#2B1810] cursor-not-allowed'
-        }`}
-      >
-        <span className="hidden md:block absolute top-0 left-1 text-[8px] font-black text-[#6B4F3F]">{p.hotkey}</span>
-        <div className={usable || armed ? '' : 'opacity-50 grayscale-[0.5]'}>
-          <PowerIcon id={id} className="w-7 h-7 sm:w-8 sm:h-8" />
-        </div>
-        <span className="inline-flex items-center gap-0.5 font-display text-[9px] sm:text-[10px] font-bold leading-none mt-0.5">
-          {cd > 0.05 ? (
-            `${Math.ceil(cd)}s`
-          ) : p.cost > 0 ? (
-            <>
-              <CoinIcon className="w-2.5 h-2.5" />
-              {p.cost}
-            </>
-          ) : (
-            'FREE'
-          )}
-        </span>
-        {cd > 0.05 && (
-          <div
-            className="absolute inset-0 pointer-events-none"
-            style={{ background: `conic-gradient(rgba(43,24,16,0.5) ${Math.round(frac * 360)}deg, transparent 0deg)` }}
-          />
-        )}
-      </button>
-    );
-  };
-
   const FX_LABELS: Record<string, [string, string]> = {
     timeSlow: ['TIME WARP', '#A78BFA'],
     fear: ['SCARED BUGS', '#FB7185'],
-    goldRush: ['GOLD RUSH 2×', '#EAB308'],
-    overdrive: ['OVERDRIVE', '#F43F5E'],
-    regen: ['FOUNTAIN', '#34D399'],
   };
 
   const renderDomeBtn = () => {
@@ -621,7 +604,32 @@ export function App() {
                   <div className="text-[10px] font-black text-[#D97706]">
                     TIER {hud.selectedTrap.tier}/3
                   </div>
+                  <div className="mt-0.5 flex items-center gap-1" title="Durability">
+                    <div className="w-14 h-1.5 rounded-full bg-[#2B1810]/20 border border-[#2B1810] overflow-hidden">
+                      <div
+                        className="h-full"
+                        style={{
+                          width: `${hud.selectedTrap.durPct}%`,
+                          backgroundColor:
+                            hud.selectedTrap.durPct > 55 ? '#22C55E' : hud.selectedTrap.durPct > 25 ? '#F59E0B' : '#EF4444',
+                        }}
+                      />
+                    </div>
+                    <span className="text-[9px] font-black text-[#6B4F3F]">{hud.selectedTrap.durPct}%</span>
+                  </div>
                 </div>
+                {hud.selectedTrap.repairCost > 0 && (
+                  <button
+                    disabled={hud.coins < hud.selectedTrap.repairCost}
+                    onClick={() => engineRef.current?.repairSelectedTrap()}
+                    className="sticker-btn-sm flex items-center gap-0.5 rounded-xl bg-[#BAE6FD] px-2 py-1.5 font-display text-xs font-bold text-[#0C4A6E]"
+                    title="Repair this trap"
+                  >
+                    <Wrench className="w-3.5 h-3.5" />
+                    <CoinIcon className="w-3 h-3" />
+                    {hud.selectedTrap.repairCost}
+                  </button>
+                )}
                 {hud.selectedTrap.upgradeCost !== null ? (
                   <button
                     disabled={hud.coins < hud.selectedTrap.upgradeCost}
@@ -655,7 +663,7 @@ export function App() {
             </div>
           )}
 
-          {/* Active power effect chips */}
+          {/* Active table effect chips */}
           {isPlaying && (
             <div className="pointer-events-none fixed left-2.5 sm:left-4 top-[56px] sm:top-[62px] z-20 flex flex-col gap-1">
               {Object.entries(hud.activeFx)
@@ -682,12 +690,11 @@ export function App() {
             )}
 
             {/* Quick-jump chips (scroll the tool belt to a section) */}
-            {unlockedPowers.length > 0 && (
+            {unlockedWeapons.length + unlockedTraps.length > 7 && (
               <div className="pointer-events-auto flex items-center gap-1.5">
                 {[
-                  ['tools', 'TOOLS', '#FFD166'],
-                  ['traps', 'TRAPS', '#4ADE80'],
-                  ['powers', `POWERS (${unlockedPowers.length})`, '#C4B5FD'],
+                  ['tools', `WEAPONS (${unlockedWeapons.length})`, '#FFD166'],
+                  ['traps', `TRAPS (${unlockedTraps.length})`, '#4ADE80'],
                 ].map(([id, label, color]) => (
                   <button
                     key={id}
@@ -730,14 +737,6 @@ export function App() {
                 <div data-section="traps" className="flex items-center gap-1.5 sm:gap-2 shrink-0">
                   {unlockedTraps.map(renderTrapBtn)}
                 </div>
-                {unlockedPowers.length > 0 && (
-                  <>
-                    <div className="w-[2.5px] h-9 sm:h-10 rounded-full bg-[#2B1810]/25 mx-0.5 shrink-0" />
-                    <div data-section="powers" className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-                      {unlockedPowers.map(renderPowerBtn)}
-                    </div>
-                  </>
-                )}
               </div>
               <button
                 aria-label="Scroll tools right"
@@ -803,7 +802,6 @@ export function App() {
           onBuyWeapon={buyWeapon}
           onBuyTrap={buyTrap}
           onBuyDome={buyDome}
-          onBuyPower={buyPower}
           onBuyEmpire={buyEmpire}
           onClose={() => setModal('none')}
         />

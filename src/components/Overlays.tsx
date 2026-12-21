@@ -25,8 +25,7 @@ import {
   WEAPONS,
 } from '../game/config';
 import { canAffordAnyUpgrade } from '../game/platform';
-import { POWER_ORDER, POWERS } from '../game/powers';
-import { EmpireUpgradeId, LevelResult, PowerId, SaveData, TrapId, WeaponId } from '../game/types';
+import { EmpireUpgradeId, LevelResult, SaveData, TrapId, WeaponId } from '../game/types';
 import { BrandLogo, CashIcon, EmpireIcon, MoodFaceIcon, StarIcon, ToolIcon } from './ToolIcons';
 
 interface TitleProps {
@@ -109,7 +108,6 @@ interface ShopProps {
   onBuyWeapon: (id: WeaponId) => void;
   onBuyTrap: (id: TrapId) => void;
   onBuyDome: () => void;
-  onBuyPower: (id: PowerId) => void;
   onBuyEmpire: (id: EmpireUpgradeId) => void;
   onClose: () => void;
 }
@@ -131,11 +129,10 @@ export const ShopModal: React.FC<ShopProps> = ({
   onBuyWeapon,
   onBuyTrap,
   onBuyDome,
-  onBuyPower,
   onBuyEmpire,
   onClose,
 }) => {
-  const [tab, setTab] = useState<'gear' | 'traps' | 'powers' | 'empire'>('gear');
+  const [tab, setTab] = useState<'gear' | 'traps' | 'empire'>('gear');
 
   return (
     <div className="fixed inset-0 z-40 flex items-center justify-center bg-[#2B1810]/55 backdrop-blur-xs p-3 sm:p-5">
@@ -158,12 +155,11 @@ export const ShopModal: React.FC<ShopProps> = ({
         </div>
 
         {/* Tabs */}
-        <div className="grid grid-cols-4 gap-1.5 sm:gap-2 p-3 bg-[#F6ECDC] border-b-2 border-[#2B1810]">
+        <div className="grid grid-cols-3 gap-1.5 sm:gap-2 p-3 bg-[#F6ECDC] border-b-2 border-[#2B1810]">
           {(
             [
               ['gear', 'WEAPONS'],
               ['traps', 'TRAPS'],
-              ['powers', 'POWERS'],
               ['empire', 'EMPIRE'],
             ] as const
           ).map(([k, label]) => (
@@ -212,9 +208,14 @@ export const ShopModal: React.FC<ShopProps> = ({
                         </span>
                       )}
                     </div>
-                    <div className="text-xs font-bold text-[#6B4F3F] truncate">
+                    <div className="text-xs font-bold text-[#6B4F3F] leading-snug">
                       {unlocked ? w.tag : `Unlocks after Stage ${w.unlockAfterLevel}`}
                     </div>
+                    {unlocked && (
+                      <div className="text-[10px] font-extrabold text-[#0E7490] mt-0.5">
+                        ⚡ {Math.round(w.durability * (1 + (lvl - 1) * 0.12))} CHARGE • {w.hitCost} PER BUG HIT • REFILL ${w.refillCost}
+                      </div>
+                    )}
                     {unlocked && <Pips lvl={lvl} max={w.maxMetaLvl} color={w.color} />}
                   </div>
                   {unlocked ? (
@@ -264,9 +265,14 @@ export const ShopModal: React.FC<ShopProps> = ({
                           </span>
                         )}
                       </div>
-                      <div className="text-xs font-bold text-[#6B4F3F] truncate">
+                      <div className="text-xs font-bold text-[#6B4F3F] leading-snug">
                         {unlocked ? t.tag : `Unlocks after Stage ${t.unlockAfterLevel}`}
                       </div>
+                      {unlocked && (
+                        <div className="text-[10px] font-extrabold text-[#0E7490] mt-0.5">
+                          🔋 {t.id === 'mine' ? `${t.durability + (lvl >= 3 ? 1 : 0)} BLASTS` : t.id === 'decoy' || t.id === 'poisoncake' ? `${Math.round(t.basePower * (1 + (lvl - 1) * 0.25))} HP` : `${Math.round(t.durability * (1 + (lvl - 1) * 0.12))} DURABILITY`} • COST {t.cost}
+                        </div>
+                      )}
                       {unlocked && <Pips lvl={lvl} max={t.maxMetaLvl} color={t.color} />}
                     </div>
                     {unlocked ? (
@@ -327,64 +333,6 @@ export const ShopModal: React.FC<ShopProps> = ({
                   </div>
                 );
               })()}
-            </>
-          )}
-
-          {tab === 'powers' && (
-            <>
-              <div className="rounded-xl bg-[#FEF3C7] border-2 border-[#2B1810]/40 px-3 py-2 text-xs font-bold text-[#6B4F3F]">
-                Every stage from 11 to 30 unlocks a brand-new power. Use them from the tool belt at the bottom in a stage
-                (or with the hotkey) — targeted ones are armed first, then tap the table!
-              </div>
-              {POWER_ORDER.map((id) => {
-                const p = POWERS[id];
-                const unlocked = save.unlockedTools.includes(id);
-                const lvl = save.powerLvls?.[id] || 1;
-                const maxed = lvl >= p.maxMetaLvl;
-                const cost = maxed ? 0 : p.metaCosts[lvl - 1];
-                return (
-                  <div
-                    key={id}
-                    className={`flex items-center gap-3 rounded-2xl border-2 border-[#2B1810] p-2.5 sm:p-3 ${
-                      unlocked ? 'bg-white' : 'bg-[#EFE7DA] opacity-75'
-                    }`}
-                  >
-                    <div
-                      className="w-12 h-12 sm:w-14 sm:h-14 shrink-0 rounded-xl border-2 border-[#2B1810] flex items-center justify-center"
-                      style={{ backgroundColor: unlocked ? p.accent : '#E2D9CA' }}
-                    >
-                      {unlocked ? <ToolIcon id={id} className="w-9 h-9" /> : <Lock className="w-5 h-5 text-[#6B4F3F]" />}
-                    </div>
-                    <div className="flex-1 min-w-0">
-                      <div className="flex items-center gap-2">
-                        <span className="font-display text-sm sm:text-base font-bold truncate">{p.name}</span>
-                        {unlocked && (
-                          <span className="text-[11px] font-extrabold px-1.5 py-0.5 rounded bg-[#F6ECDC] border border-[#2B1810]/30 shrink-0">
-                            {p.targeted ? 'TAP' : 'INSTANT'} • {Math.round(p.cooldown * (1 - (lvl - 1) * 0.07))}s CD
-                          </span>
-                        )}
-                      </div>
-                      <div className="text-xs font-bold text-[#6B4F3F] leading-snug">
-                        {unlocked ? p.tag : `Unlocks after Stage ${p.unlockAfterLevel}`}
-                      </div>
-                      {unlocked && <Pips lvl={lvl} max={p.maxMetaLvl} color={p.color} />}
-                    </div>
-                    {unlocked ? (
-                      <button
-                        disabled={maxed || save.bankCash < cost}
-                        onClick={() => onBuyPower(id)}
-                        className={`sticker-btn-sm shrink-0 rounded-xl px-3.5 py-2 font-display text-sm font-bold min-w-[78px] ${
-                          maxed ? 'bg-[#E5E7EB] text-[#6B7280]' : 'bg-[#22C55E] text-[#FFF9EE]'
-                        }`}
-                      >
-                        {maxed ? 'MAX' : `$${cost}`}
-                      </button>
-                    ) : (
-                      <span className="font-display text-xs font-bold text-[#6B4F3F] px-2">LV.{p.unlockAfterLevel}</span>
-                    )}
-                  </div>
-                );
-              })}
             </>
           )}
 

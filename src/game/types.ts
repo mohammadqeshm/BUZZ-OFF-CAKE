@@ -1,28 +1,33 @@
-export type WeaponId = 'swatter' | 'spray' | 'racket' | 'chancla' | 'golden';
-export type TrapId = 'glue' | 'fan' | 'zapper' | 'coil' | 'decoy' | 'vacuum';
-export type GadgetId = 'dome';
-export type PowerId =
-  | 'freeze'
-  | 'piggy'
+export type ClassicWeaponId = 'swatter' | 'spray' | 'racket' | 'chancla' | 'golden';
+/** Stages 11-30: every other stage hands out a brand-new weapon. */
+export type NewWeaponId =
+  | 'frostgun'
   | 'bomb'
-  | 'timewarp'
-  | 'sprinkler'
   | 'laser'
-  | 'vortex'
-  | 'slick'
-  | 'flame'
-  | 'melt'
-  | 'goldrush'
-  | 'storm'
   | 'shrink'
   | 'sniper'
-  | 'rush'
-  | 'toxic'
+  | 'storm'
   | 'horn'
-  | 'overdrive'
-  | 'revive'
-  | 'decree';
-export type ToolId = WeaponId | TrapId | GadgetId | PowerId;
+  | 'timewarp'
+  | 'rollpin'
+  | 'scepter';
+export type WeaponId = ClassicWeaponId | NewWeaponId;
+export type ClassicTrapId = 'glue' | 'fan' | 'zapper' | 'coil' | 'decoy' | 'vacuum';
+/** Stages 11-30: every other stage hands out a brand-new trap. */
+export type NewTrapId =
+  | 'poisoncake'
+  | 'tesla'
+  | 'syrup'
+  | 'flame'
+  | 'toxic'
+  | 'vortex'
+  | 'mine'
+  | 'fountain'
+  | 'turret'
+  | 'phoenix';
+export type TrapId = ClassicTrapId | NewTrapId;
+export type GadgetId = 'dome';
+export type ToolId = WeaponId | TrapId | GadgetId;
 export type EmpireUpgradeId = 'richStart' | 'interest' | 'bounty' | 'frosting' | 'sugarRush';
 
 export type BugKind =
@@ -198,6 +203,12 @@ export interface WeaponDef {
   armorPierce: boolean;
   maxMetaLvl: number;
   upgradeCosts: number[];
+  /** Total charge a fresh weapon holds. It only drains when the weapon actually hits bugs. */
+  durability: number;
+  /** Charge burned for every bug the weapon touches. */
+  hitCost: number;
+  /** Coins to refill an EMPTY weapon completely (partial refills are cheaper). */
+  refillCost: number;
 }
 
 export interface TrapDef {
@@ -214,6 +225,8 @@ export interface TrapDef {
   basePower: number; // dmg or pull/push/hp depending on trap
   maxMetaLvl: number;
   metaCosts: number[];
+  /** Total wear a fresh trap can take. It only wears down while it is interacting with bugs. */
+  durability: number;
 }
 
 export interface GadgetDef {
@@ -228,23 +241,6 @@ export interface GadgetDef {
   cooldown: number;
   duration: number;
   healPct: number;
-  maxMetaLvl: number;
-  metaCosts: number[];
-}
-
-export interface PowerDef {
-  id: PowerId;
-  name: string;
-  shortName: string;
-  tag: string;
-  unlockAfterLevel: number;
-  color: string;
-  accent: string;
-  cost: number; // coins per use during a stage
-  cooldown: number;
-  targeted: boolean; // true = tap the table after arming
-  radius: number; // preview radius for targeted powers
-  hotkey: string;
   maxMetaLvl: number;
   metaCosts: number[];
 }
@@ -387,7 +383,6 @@ export interface SaveData {
   weaponLvls: Record<WeaponId, number>; // 1..max
   trapLvls: Record<TrapId, number>; // 1..max
   domeLvl: number; // 1..max
-  powerLvls: Record<PowerId, number>; // 1..max
   empireLvls: Record<EmpireUpgradeId, number>; // 0..max
   unlockedTools: ToolId[];
   sfxMuted: boolean;
@@ -401,6 +396,8 @@ export interface SelectedTrapHud {
   tier: number; // 1..3
   upgradeCost: number | null;
   sellValue: number;
+  durPct: number; // 0..100 remaining durability
+  repairCost: number; // 0 = nothing to repair
   screenX: number;
   screenY: number;
 }
@@ -453,10 +450,9 @@ export interface HudSnapshot {
   sprayFuel: number; // 0..1
   domeCooldown: number; // seconds left
   domeActive: boolean;
-  powerCd: Record<PowerId, number>; // seconds left
-  powerUsable: Record<PowerId, boolean>;
-  armedPower: PowerId | null;
-  activeFx: { timeSlow: number; fear: number; goldRush: number; overdrive: number; regen: number };
+  weaponCharge: Record<WeaponId, number>; // 0..1 charge left
+  weaponRefill: Record<WeaponId, number>; // coins needed to top the weapon up (0 = full)
+  activeFx: { timeSlow: number; fear: number };
   domeCost: number;
   refrostCost: number;
   canRefrost: boolean;
