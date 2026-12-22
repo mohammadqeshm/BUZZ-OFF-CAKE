@@ -255,6 +255,7 @@ export const LevelSelectModal: React.FC<LevelSelectProps> = ({ save, onSelect, o
                     return (
                       <button
                         key={lv.id}
+                        data-tut={`level-${lv.id}`}
                         disabled={!unlocked}
                         onClick={() => onSelect(lv.id)}
                         className={`group relative flex flex-col text-left rounded-2xl border-[2.5px] border-[#2B1810] bg-white overflow-hidden transition-transform ${

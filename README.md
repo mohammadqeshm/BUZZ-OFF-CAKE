@@ -4,6 +4,13 @@
 
 BUZZ OFF CAKE (a.k.a. *BUZZ OFF! — Cake Guard*) is a colourful 3D tower-defense / arcade-swatter game that runs entirely in the browser. Adorable (and very nervous) cakes sit on a table while swarms of mosquitoes, ants, wasps, beetles and other pests try to eat them. Swat, spray, zap and trap every last bug before your dessert is devoured!
 
+
+## 🆕 Latest changes
+
+- **Traps wear out fast** – a trap now ages ~2.5 durability/second while a wave is running (on top of the extra wear whenever it works), so a trap planted in stage 1 no longer survives to the end of the stage. Repair it (wrench) or plant a fresh one. Selling pays 75% × the trap's remaining condition.
+- **Sticky Glue / Syrup Pit are ground-only** – only walking creatures (ants, beetles, roaches, worms…) get stuck, slowed and damaged. Flyers (mosquitoes, flies, wasps…) buzz over them untouched. Candy Mines are only triggered by walkers too. Stage 1 now brings a few ants (waves 2 & 3) so the glue has something to catch.
+- **Wordless hand tutorial** – first-time players are guided only by a pointing hand (no text): PLAY → tap a fly → TRAPS tab → Sticky Glue → two glowing pads on the bugs' path → FIGHT → (stage clear) SHOP → upgrade a weapon → ✕ → home → LEVELS → stage 2. A small ⏩ button on the left edge skips it. Source: `src/components/TutorialGuide.tsx`.
+
 ## ✨ Features
 
 - **30 handcrafted stages** – each with its own theme, cakes, table & scenery, bug mix and boss.

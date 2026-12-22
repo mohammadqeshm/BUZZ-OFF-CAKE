@@ -145,7 +145,7 @@ export const TRAPS: Record<TrapId, TrapDef> = {
     id: 'glue',
     name: 'Sticky Glue',
     shortName: 'Glue',
-    tag: 'Traps & slows bugs in gooey honey tape.',
+    tag: 'Sticks, slows & melts crawling bugs. Flyers pass over!',
     unlockAfterLevel: 0,
     color: '#FFB703',
     accent: '#FFF3C4',
@@ -1076,6 +1076,8 @@ export const LEVELS: LevelConfig[] = [
         groups: [
           { kind: 'mosquito', count: 6, interval: 1.3, delay: 0.2, edge: 'any' },
           { kind: 'fly', count: 5, interval: 1.55, delay: 3.0, edge: 'any' },
+          // a few sugar ants crawl in from the top: the first walkers to meet the Sticky Glue
+          { kind: 'ant', count: 4, interval: 2.4, delay: 2.0, edge: 'top' },
         ],
       },
       {
@@ -1083,6 +1085,7 @@ export const LEVELS: LevelConfig[] = [
         groups: [
           { kind: 'mosquito', count: 6, interval: 1.45, delay: 0.4, edge: 'any' },
           { kind: 'fly', count: 4, interval: 2.1, delay: 4.5, edge: 'any' },
+          { kind: 'ant', count: 4, interval: 2.2, delay: 3.0, edge: 'top' },
         ],
       },
     ],

@@ -507,3 +507,11 @@ export interface LevelResult {
   timeUp: boolean;
   cashFromTime: number;
 }
+
+/** Live data for the guided tutorial overlay (screen-space coordinates in CSS pixels). */
+export interface TutorialInfo {
+  kills: number;
+  bug: { x: number; y: number } | null;
+  pads: { index: number; x: number; y: number; taken: boolean }[];
+  coins: number;
+}

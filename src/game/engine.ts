@@ -43,12 +43,22 @@ import {
   ToolId,
   TrapId,
   TreatMood,
+  TutorialInfo,
   WaveDef,
   WeaponId,
 } from './types';
 
 /** Weapons (swatter, spray, ...) never run out: no charge burn, no empty state, no refills. */
 const UNLIMITED_WEAPONS = true;
+
+/**
+ * Traps wear out FAST: durability points lost per second of a running wave (waiting between waves is free).
+ * A normal trap (~120 durability) now falls apart after roughly 45-50 seconds of battle even if no bug
+ * touches it, and working on bugs wears it down faster - so a stage-1 trap no longer survives to the end.
+ * Lures (Honey Decoy / Poison Cake) are their own HP and are mostly eaten by bugs instead.
+ */
+const TRAP_AGE_RATE = 2.5;
+const TRAP_AGE_LURE = 1.2;
 
 interface TreatEntity {
   id: number;
@@ -469,6 +479,10 @@ export class BuzzOffEngine {
   private lastCalloutAt = 0;
   private lastBiteCalloutAt = 0;
   private placedAnyTrapEver = false;
+  // Guided tutorial support (driven from the React TutorialGuide overlay)
+  private tutHold = false;
+  private tutPads: number[] | null = null;
+  private tutBugId: number | null = null;
   private swattedAnyBugEver = false;
 
   private camBasePos = new THREE.Vector3(0, 11.5, 11.2);
@@ -655,6 +669,47 @@ export class BuzzOffEngine {
     this.emitHud();
   }
 
+  /** Tutorial controls: freeze the between-wave timer and/or restrict which pads accept a trap. */
+  public setTutorial(opts: { hold?: boolean; pads?: number[] | null }) {
+    if (opts.hold !== undefined) this.tutHold = opts.hold;
+    if (opts.pads !== undefined) this.tutPads = opts.pads;
+    if (!this.tutHold) this.tutBugId = null;
+  }
+
+  /** Live screen-space positions the tutorial hand points at (called every frame by the overlay). */
+  public getTutorialInfo(): TutorialInfo {
+    let bug: { x: number; y: number } | null = null;
+    if (this.phase === 'playing' && !this.inPrep) {
+      let cur = this.bugs.find((b) => b.id === this.tutBugId && b.hp > 0) ?? null;
+      if (cur) {
+        const [, sy0] = this.projectToScreen(cur.x, cur.y, cur.z);
+        if (sy0 < 70) cur = null; // still far above the table: pick a closer one
+      }
+      if (!cur) {
+        let bestZ = -Infinity;
+        for (const b of this.bugs) {
+          if (b.hp <= 0 || b.ambient || b.kind === 'golden') continue;
+          const [, sy] = this.projectToScreen(b.x, b.y, b.z);
+          if (sy < 90 || sy > this.height - 140) continue;
+          if (b.z > bestZ) {
+            bestZ = b.z;
+            cur = b;
+          }
+        }
+      }
+      this.tutBugId = cur ? cur.id : null;
+      if (cur) {
+        const [sx, sy] = this.projectToScreen(cur.x, cur.y + 0.25, cur.z);
+        bug = { x: sx, y: sy };
+      }
+    }
+    const pads = this.pads.map((p) => {
+      const [sx, sy] = this.projectToScreen(p.x, 0.05, p.z);
+      return { index: p.index, x: sx, y: sy, taken: p.trapId !== null };
+    });
+    return { kills: this.kills, bug, pads, coins: this.coins };
+  }
+
   public triggerNextWaveEarly() {
     if (this.phase !== 'playing' || !this.inPrep) return;
     sound.unlock();
@@ -750,7 +805,7 @@ export class BuzzOffEngine {
     const idx = this.traps.findIndex((t) => t.id === this.selectedTrapEntityId);
     if (idx === -1) return;
     const trap = this.traps[idx];
-    const refund = Math.round(trap.totalSpent * 0.75);
+    const refund = this.trapSellValue(trap);
     this.coins += refund;
     const pad = this.pads[trap.padIndex];
     if (pad) {
@@ -939,6 +994,12 @@ export class BuzzOffEngine {
     if (this.isLure(kind)) return this.getDecoyMaxHp(tier, kind);
     if (kind === 'mine') return def.durability + (tier - 1) + (lvl >= 3 ? 1 : 0);
     return Math.round(def.durability * (1 + (tier - 1) * 0.4) * (1 + (lvl - 1) * 0.12));
+  }
+
+  /** Selling pays 75% of what you invested, scaled by the trap's condition (a worn-out trap is worth little). */
+  private trapSellValue(tr: TrapEntity): number {
+    const f = Math.max(0, Math.min(1, tr.dur / tr.maxDur));
+    return Math.round(tr.totalSpent * 0.75 * (0.3 + 0.7 * f));
   }
 
   private trapRepairCost(tr: TrapEntity): number {
@@ -1189,9 +1250,10 @@ export class BuzzOffEngine {
         if (v.spinner) v.spinner.rotation.y += dt * 0.15;
         let n = 0;
         for (const b of this.bugsNear(tr.x, tr.z, range)) {
+          if (b.flying) continue; // a puddle of syrup only catches walkers
           n++;
           b.slowTimer = Math.max(b.slowTimer, 0.4);
-          b.slowFactor = Math.min(b.slowFactor, b.isBoss ? 0.5 : b.flying ? 0.35 : 0.2);
+          b.slowFactor = Math.min(b.slowFactor, b.isBoss ? 0.5 : 0.2);
           b.glueTimer = Math.max(b.glueTimer, 0.4);
           b.vulnTimer = Math.max(b.vulnTimer ?? 0, 1.4); // syrup-soaked: +50% damage from everything
           this.damageBug(b, dps * dt, false, 'trap', tr.x, tr.z, 0);
@@ -1311,7 +1373,7 @@ export class BuzzOffEngine {
         }
         if (tr.cooldown <= 0) {
           const trigger = range * (1 + (tr.tier - 1) * 0.1);
-          const stepped = this.bugsNear(tr.x, tr.z, trigger);
+          const stepped = this.bugsNear(tr.x, tr.z, trigger).filter((b) => !b.flying); // flyers never step on a mine
           if (stepped.length > 0) {
             tr.cooldown = 1.1;
             const R = 2.6 + tr.tier * 0.3;
@@ -1886,6 +1948,11 @@ export class BuzzOffEngine {
     // 1. If placing a trap:
     if (this.selectedTrapToBuild) {
       const pad = this.findNearestPad(this.pointerWorld.x, this.pointerWorld.z, this.pointerIsTouch ? 1.25 : 1.05);
+      if (this.tutPads) {
+        // Tutorial: only the highlighted pads accept a trap, everything else is ignored
+        if (pad && pad.trapId === null && this.tutPads.includes(pad.index)) this.placeTrap(this.selectedTrapToBuild, pad);
+        return;
+      }
       if (pad && pad.trapId === null) {
         this.placeTrap(this.selectedTrapToBuild, pad);
         return;
@@ -2628,7 +2695,7 @@ export class BuzzOffEngine {
 
     // Wave state machine
     if (this.inPrep) {
-      this.prepTimer -= dt;
+      if (!this.tutHold) this.prepTimer -= dt;
       if (this.prepTimer <= 0) {
         this.beginCurrentWave();
       }
@@ -3959,14 +4026,16 @@ export class BuzzOffEngine {
 
       if (tr.kind === 'glue') {
         const dps = TRAPS.glue.basePower * tierMult * metaMult;
-        const slow = Math.max(0.18, 0.34 - (tr.tier - 1) * 0.07);
+        const slow = Math.max(0.14, 0.28 - (tr.tier - 1) * 0.06);
         for (const b of [...this.bugs]) {
-          if (b.hp <= 0 || b.hopProgress >= 0 || b.kind === 'golden') continue;
+          // Glue lies on the table: only creatures that WALK can get stuck in it.
+          // Flyers (mosquitoes, flies, wasps...) buzz right over it untouched.
+          if (b.hp <= 0 || b.flying || b.ambient || b.hopProgress >= 0 || b.kind === 'golden') continue;
           if (Math.hypot(b.x - tr.x, b.z - tr.z) <= range) {
             if (b.glueTimer <= 0.05) sound.playGlue();
             b.glueTimer = 0.35;
             b.slowTimer = Math.max(b.slowTimer, 0.35);
-            b.slowFactor = Math.min(b.slowFactor, b.flying ? slow + 0.18 : slow);
+            b.slowFactor = Math.min(b.slowFactor, b.isBoss ? Math.max(slow, 0.4) : slow);
             this.damageBug(b, dps * dt, false, 'trap', tr.x, tr.z, 0);
             this.wearTrap(tr, 4.5 * dt);
           }
@@ -4119,7 +4188,7 @@ export class BuzzOffEngine {
         this.updateNewTrap(tr, dt, range, tierMult, metaMult);
       }
       // Nothing lasts forever: every trap ages while a wave is running (mines only wear per blast)
-      if (!this.inPrep && tr.kind !== 'mine') this.wearTrap(tr, (this.isLure(tr.kind) ? 0.7 : 0.9) * dt);
+      if (!this.inPrep && tr.kind !== 'mine') this.wearTrap(tr, (this.isLure(tr.kind) ? TRAP_AGE_LURE : TRAP_AGE_RATE) * dt);
       this.checkTrapWarning(tr);
       this.updateDurBar(tr);
     }
@@ -5030,7 +5099,7 @@ export class BuzzOffEngine {
           name: def.name,
           tier: tr.tier,
           upgradeCost: tr.tier < 3 ? def.upgradeCostsInMatch[tr.tier - 1] : null,
-          sellValue: Math.round(tr.totalSpent * 0.75),
+          sellValue: this.trapSellValue(tr),
           durPct: Math.max(0, Math.round((tr.dur / tr.maxDur) * 100)),
           repairCost: this.trapRepairCost(tr),
           screenX: Math.max(96, Math.min(this.width - 96, sx)),

@@ -68,6 +68,7 @@ export const TitleOverlay: React.FC<TitleProps> = ({ save, onPlay, onOpenLevels,
       {/* Bottom crisp CTA cluster */}
       <div className="pointer-events-auto flex flex-col items-center gap-3 short:gap-1.5 pb-2 sm:pb-3 short:pb-0 animate-pop-in">
         <button
+          data-tut="play"
           onClick={onPlay}
           className="sticker-btn animate-pulse-soft group flex items-center gap-3 rounded-2xl bg-[#22C55E] px-9 min-[380px]:px-11 sm:px-14 py-3.5 sm:py-4 short:py-2 short:px-10 font-display text-2xl sm:text-3xl short:text-xl font-bold text-[#FFF9EE] tracking-wide"
         >
@@ -79,6 +80,7 @@ export const TitleOverlay: React.FC<TitleProps> = ({ save, onPlay, onOpenLevels,
 
         <div className="flex items-center gap-3">
           <button
+            data-tut="title-levels"
             onClick={onOpenLevels}
             className="sticker-btn-sm flex items-center gap-2 rounded-xl bg-[#FFF9EE] px-5 py-2.5 short:py-1.5 font-display text-base font-bold text-[#2B1810]"
           >
@@ -148,7 +150,7 @@ export const ShopModal: React.FC<ShopProps> = ({
               <CashIcon className="w-5 h-4" />
               <span>${save.bankCash}</span>
             </div>
-            <button onClick={onClose} aria-label="Close" className="sticker-btn-sm rounded-xl bg-[#FFF9EE] p-1.5">
+            <button data-tut="shop-close" onClick={onClose} aria-label="Close" className="sticker-btn-sm rounded-xl bg-[#FFF9EE] p-1.5">
               <X className="w-5 h-5 stroke-[3]" />
             </button>
           </div>
@@ -220,6 +222,7 @@ export const ShopModal: React.FC<ShopProps> = ({
                   </div>
                   {unlocked ? (
                     <button
+                      data-tut={`buy-${id}`}
                       disabled={maxed || save.bankCash < cost}
                       onClick={() => onBuyWeapon(id)}
                       className={`sticker-btn-sm shrink-0 rounded-xl px-2.5 sm:px-3.5 py-2 font-display text-xs sm:text-sm font-bold min-w-[58px] sm:min-w-[78px] ${
@@ -508,10 +511,11 @@ export const ResultModal: React.FC<ResultProps> = ({
 
         {/* Actions */}
         <div className="flex items-center gap-2.5">
-          <button onClick={onHome} aria-label="Home" className="sticker-btn-sm rounded-2xl bg-[#FFF9EE] p-3">
+          <button data-tut="result-home" onClick={onHome} aria-label="Home" className="sticker-btn-sm rounded-2xl bg-[#FFF9EE] p-3">
             <Home className="w-5 h-5 stroke-[2.8]" />
           </button>
           <button
+            data-tut="result-shop"
             onClick={onOpenShop}
             className="sticker-btn-sm relative flex-1 flex items-center justify-center gap-1.5 rounded-2xl bg-[#FFD166] py-3 font-display text-base font-bold"
           >
@@ -531,6 +535,7 @@ export const ResultModal: React.FC<ResultProps> = ({
             </button>
           ) : (
             <button
+              data-tut="result-retry"
               onClick={onRetry}
               className="sticker-btn flex-[1.35] flex items-center justify-center gap-1.5 rounded-2xl bg-[#22C55E] py-3 font-display text-lg font-bold text-[#FFF9EE]"
             >

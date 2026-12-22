@@ -25,6 +25,12 @@ import {
 } from './components/Overlays';
 import { CoinIcon, MoodFaceIcon, ToolIcon } from './components/ToolIcons';
 import { UnlockCinematic } from './components/UnlockCinematic';
+import {
+  TutorialGuide,
+  TutorialStep,
+  resetTutorialFlag,
+  tutorialInitialStep,
+} from './components/TutorialGuide';
 import { sound } from './game/audio';
 import {
   DOME_GADGET,
@@ -67,6 +73,8 @@ export function App() {
   const [modal, setModal] = useState<'none' | 'levels' | 'shop'>('none');
   const [dockTab, setDockTab] = useState<'weapons' | 'traps'>('weapons');
   const [showUnlock, setShowUnlock] = useState(false);
+  const [tutStep, setTutStep] = useState<TutorialStep>(() => tutorialInitialStep(platformBridge.loadSave()));
+  const tutorialActive = tutStep !== 'done';
   const dockRef = useRef<HTMLDivElement | null>(null);
   const [dockScroll, setDockScroll] = useState({ left: false, right: false });
 
@@ -274,6 +282,7 @@ export function App() {
     return (
       <button
         key={id}
+        data-tut={`trap-${id}`}
         disabled={!canAfford && !selected}
         onClick={() => engineRef.current?.selectTrapToBuild(id)}
         title={`${t.name} — ${t.cost} coins${TRAP_HOTKEYS[id] ? ` (${TRAP_HOTKEYS[id]})` : ''}\n${t.tag}`}
@@ -540,6 +549,7 @@ export function App() {
             {hud.inPrep && (
               <div className="pointer-events-auto flex flex-wrap items-center justify-center gap-2 mt-0.5">
                 <button
+                  data-tut="fight"
                   onClick={() => engineRef.current?.triggerNextWaveEarly()}
                   className="sticker-btn-sm animate-pulse-soft flex items-center gap-2 rounded-full bg-[#22C55E] px-4 sm:px-5 py-1.5 sm:py-2 font-display text-sm sm:text-base font-bold text-[#FFF9EE]"
                 >
@@ -670,7 +680,7 @@ export function App() {
                 <button
                   onClick={() => engineRef.current?.sellSelectedTrap()}
                   className="sticker-btn-sm flex items-center gap-0.5 rounded-xl bg-[#FEE2E2] text-[#B91C1C] px-2 py-1.5 font-display text-xs font-bold"
-                  title="Sell (75%)"
+                  title="Sell (75% × condition)"
                 >
                   <Trash2 className="w-3.5 h-3.5" />+{hud.selectedTrap.sellValue}
                 </button>
@@ -705,7 +715,7 @@ export function App() {
           {/* Bottom Dock: two separate tabs — WEAPONS and TRAPS (+ Dome gadget) */}
           <div className="pointer-events-none fixed bottom-0 inset-x-0 z-20 safe-bottom pb-2 flex flex-col items-center gap-1.5 short:gap-1">
             {/* Subtle 1-line contextual hint */}
-            {hud.hint && (
+            {hud.hint && !tutorialActive && (
               <div className="max-w-[94vw] text-center rounded-2xl bg-[#2B1810]/85 text-[#FFF9EE] font-display text-[11px] sm:text-xs font-bold px-3.5 py-1 tracking-wide shadow-md short:hidden">
                 {hud.hint}
               </div>
@@ -723,6 +733,7 @@ export function App() {
                 return (
                   <button
                     key={id}
+                    data-tut={`tab-${id}`}
                     onClick={() => openTab(id)}
                     className={`relative flex items-center gap-1.5 rounded-t-2xl border-[2.5px] border-b-0 border-[#2B1810] px-4 sm:px-6 pt-1 pb-1.5 font-display text-xs sm:text-sm font-bold text-[#2B1810] cursor-pointer transition-all ${
                       on ? 'translate-y-[2px]' : 'opacity-70 hover:opacity-100 scale-95 origin-bottom'
@@ -826,6 +837,8 @@ export function App() {
           onToggleMusic={() => commitSave({ ...save, musicMuted: !save.musicMuted })}
           onResetSave={() => {
             const fresh = platformBridge.clearSave();
+            resetTutorialFlag();
+            setTutStep('play');
             commitSave(fresh);
             goHome();
           }}
@@ -878,6 +891,21 @@ export function App() {
           onBuyDome={buyDome}
           onBuyEmpire={buyEmpire}
           onClose={() => setModal('none')}
+        />
+      )}
+
+      {/* WORDLESS HAND-POINTING TUTORIAL (first-time players only) */}
+      {tutorialActive && (
+        <TutorialGuide
+          step={tutStep}
+          setStep={setTutStep}
+          engine={engineRef.current}
+          hud={hud}
+          save={save}
+          modal={modal}
+          result={result}
+          showUnlock={showUnlock}
+          dockTab={dockTab}
         />
       )}
     </div>
