@@ -1,6 +1,6 @@
 import React from 'react';
-import { Lock, Map, Play, X } from 'lucide-react';
-import { LEVELS } from '../game/config';
+import { Infinity as InfinityIcon, Lock, Map, Play, X } from 'lucide-react';
+import { ENDLESS_LEVEL_ID, LEVELS } from '../game/config';
 import { LevelConfig, SaveData, ThemeId } from '../game/types';
 import { StarIcon, ToolIcon } from './ToolIcons';
 
@@ -315,6 +315,60 @@ export const LevelSelectModal: React.FC<LevelSelectProps> = ({ save, onSelect, o
               </section>
             );
           })}
+
+          {/* ENDLESS FRENZY — unlocked by clearing the final stage */}
+          <section>
+            <div className="flex items-center gap-2.5 mb-2">
+              <span
+                className="w-8 h-8 rounded-xl border-2 border-[#2B1810] flex items-center justify-center text-white shrink-0"
+                style={{ backgroundColor: save.endlessUnlocked ? '#F59E0B' : '#9CA3AF' }}
+              >
+                <InfinityIcon className="w-5 h-5 stroke-[3]" />
+              </span>
+              <div className="min-w-0 flex-1">
+                <div className="font-display text-base sm:text-lg font-bold leading-tight truncate">Endless Frenzy</div>
+                <div className="text-[11px] font-bold text-[#7C5E4C] truncate">
+                  Bonus mode • an infinite swarm with rotating bosses
+                </div>
+              </div>
+            </div>
+            <button
+              data-tut="endless"
+              disabled={!save.endlessUnlocked}
+              onClick={() => onSelect(ENDLESS_LEVEL_ID)}
+              className={`group w-full flex items-center gap-3 text-left rounded-2xl border-[2.5px] border-[#2B1810] p-3 transition-transform ${
+                save.endlessUnlocked
+                  ? 'bg-gradient-to-r from-[#FDE68A] to-[#FDBA74] shadow-[0_4px_0_#2B1810] hover:-translate-y-0.5 active:translate-y-0.5 active:shadow-[0_1px_0_#2B1810] cursor-pointer'
+                  : 'bg-[#E5E7EB] shadow-[0_3px_0_#2B1810] cursor-not-allowed'
+              }`}
+            >
+              <span className="w-12 h-12 shrink-0 rounded-full bg-[#FFF9EE] border-2 border-[#2B1810] flex items-center justify-center">
+                {save.endlessUnlocked ? (
+                  <InfinityIcon className="w-7 h-7 stroke-[3] text-[#B45309]" />
+                ) : (
+                  <Lock className="w-5 h-5 text-[#6B4F3F]" />
+                )}
+              </span>
+              <div className="min-w-0 flex-1">
+                <div className="font-display text-sm sm:text-base font-bold leading-tight">
+                  {save.endlessUnlocked ? 'Survive the Mega Swarm!' : `Beat stage ${LEVELS.length} to unlock`}
+                </div>
+                <div className="text-[11px] font-bold text-[#6B4F3F] leading-tight">
+                  {save.endlessUnlocked
+                    ? save.endlessBestWave > 0
+                      ? `Best: wave ${save.endlessBestWave}`
+                      : 'No run yet — how many waves can you last?'
+                    : 'Defeat the final boss to open Endless Frenzy'}
+                </div>
+              </div>
+              {save.endlessUnlocked && (
+                <span className="inline-flex items-center gap-1 rounded-full bg-[#FF4D6D] border-2 border-[#2B1810] px-2.5 py-0.5 font-display text-[11px] font-bold text-white shrink-0">
+                  <Play className="w-3 h-3 fill-current" />
+                  PLAY
+                </span>
+              )}
+            </button>
+          </section>
         </div>
       </div>
     </div>

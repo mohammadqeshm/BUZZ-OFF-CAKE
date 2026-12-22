@@ -352,6 +352,10 @@ interface EngineCallbacks {
   onHud: (snap: HudSnapshot) => void;
   onResult: (res: LevelResult, updatedSave: SaveData) => void;
   onSave: (save: SaveData) => void;
+  /** The 3D engine hit an unrecoverable problem (e.g. the render loop keeps throwing). */
+  onFatal?: (message: string) => void;
+  /** The browser took the GPU context away (true) or gave it back (false). */
+  onContextLost?: (lost: boolean) => void;
 }
 
 const MOOD_RANK: Record<TreatMood, number> = {
@@ -526,6 +530,10 @@ export class BuzzOffEngine {
     this.renderer.domElement.style.height = '100%';
     this.renderer.domElement.style.touchAction = 'none';
     container.appendChild(this.renderer.domElement);
+    // GPU context can be taken away (mobile tab switch, memory pressure). Allow the browser to
+    // restore it and keep the loop from rendering into a dead context in the meantime.
+    this.renderer.domElement.addEventListener('webglcontextlost', this.onContextLostEvt);
+    this.renderer.domElement.addEventListener('webglcontextrestored', this.onContextRestoredEvt);
 
     this.scene = new THREE.Scene();
     this.camera = new THREE.PerspectiveCamera(40, 16 / 9, 0.5, 120);
@@ -2591,9 +2599,44 @@ export class BuzzOffEngine {
   }
 
   // ---------------- MAIN LOOP ----------------
+  private glLost = false;
+  private frameErrors = 0;
+
+  private onContextLostEvt = (e: Event) => {
+    e.preventDefault(); // required so the browser is allowed to restore the context later
+    this.glLost = true;
+    this.cb.onContextLost?.(true);
+  };
+
+  private onContextRestoredEvt = () => {
+    this.glLost = false;
+    this.lastFrame = performance.now();
+    this.cb.onContextLost?.(false);
+  };
+
   private loop = (now: number) => {
     if (this.disposed) return;
     this.rafId = requestAnimationFrame(this.loop);
+    if (this.glLost) {
+      this.lastFrame = now;
+      return;
+    }
+    try {
+      this.frame(now);
+      this.frameErrors = 0;
+    } catch (err) {
+      // One bad frame must never freeze the page silently: tolerate a few, then report a fatal error.
+      this.frameErrors++;
+      console.error('[BUZZ OFF CAKE] frame error', err);
+      if (this.frameErrors >= 30) {
+        this.disposed = true;
+        if (this.rafId !== null) cancelAnimationFrame(this.rafId);
+        this.cb.onFatal?.(err instanceof Error ? err.message : String(err));
+      }
+    }
+  };
+
+  private frame(now: number) {
     const rawDt = Math.min(0.05, Math.max(0.001, (now - this.lastFrame) / 1000));
     this.lastFrame = now;
 
@@ -2612,7 +2655,7 @@ export class BuzzOffEngine {
     this.update(rawDt);
     this.renderer.render(this.scene, this.camera);
     this.updateProjectedDom();
-  };
+  }
 
   private update(dt: number) {
     // Animate subtle ambient environment floaters
@@ -5218,6 +5261,8 @@ export class BuzzOffEngine {
     window.removeEventListener('pointerup', this.onPointerUp);
     window.removeEventListener('pointercancel', this.onPointerUp);
     el.removeEventListener('contextmenu', this.onContextMenu);
+    el.removeEventListener('webglcontextlost', this.onContextLostEvt);
+    el.removeEventListener('webglcontextrestored', this.onContextRestoredEvt);
     window.removeEventListener('resize', this.handleResize);
     window.removeEventListener('orientationchange', this.handleOrientation);
     this.resizeObserver?.disconnect();

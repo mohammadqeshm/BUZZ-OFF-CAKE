@@ -7,6 +7,9 @@ BUZZ OFF CAKE (a.k.a. *BUZZ OFF! — Cake Guard*) is a colourful 3D tower-defens
 
 ## 🆕 Latest changes
 
+- **Release hardening** – `npm run build` now type-checks first (`tsc --noEmit && vite build`); the dead Powers files were removed; a global error boundary, a WebGL support check (friendly "your browser can't show 3D" screen) and GPU-context-loss recovery replace the old blank-page failure modes.
+- **Endless Frenzy is playable** – unlocked by beating the final stage (30). It has its own card at the bottom of the **LEVELS** screen (shows your best wave), a button on the title screen, and an **ENDLESS FRENZY** button on the stage-30 victory screen.
+- **100% self-contained** – fonts (Fredoka, Nunito) are bundled via `@fontsource`, the favicon is inlined, and nothing is fetched from a CDN or third-party server. Added `manifest.webmanifest`, icons, description, Open Graph and Twitter-card tags.
 - **Traps wear out fast** – a trap now ages ~2.5 durability/second while a wave is running (on top of the extra wear whenever it works), so a trap planted in stage 1 no longer survives to the end of the stage. Repair it (wrench) or plant a fresh one. Selling pays 75% × the trap's remaining condition.
 - **Sticky Glue / Syrup Pit are ground-only** – only walking creatures (ants, beetles, roaches, worms…) get stuck, slowed and damaged. Flyers (mosquitoes, flies, wasps…) buzz over them untouched. Candy Mines are only triggered by walkers too. Stage 1 now brings a few ants (waves 2 & 3) so the glue has something to catch.
 - **Wordless hand tutorial** – first-time players are guided only by a pointing hand (no text): PLAY → tap a fly → TRAPS tab → Sticky Glue → two glowing pads on the bugs' path → FIGHT → (stage clear) SHOP → upgrade a weapon → ✕ → home → LEVELS → stage 2. A small ⏩ button on the left edge skips it. Source: `src/components/TutorialGuide.tsx`.
@@ -16,7 +19,7 @@ BUZZ OFF CAKE (a.k.a. *BUZZ OFF! — Cake Guard*) is a colourful 3D tower-defens
 - **30 handcrafted stages** – each with its own theme, cakes, table & scenery, bug mix and boss.
 - **30 unique bosses** – every boss is a completely different creature with its own 3D model (worm, snail, scorpion, spider, cobra, dragon…), silly accessories **and its own move-set** (see *Boss move-sets* below).
 - **Mini-bosses in the waves** – each stage's boss creature also marches in that stage's regular waves as a small, much weaker version.
-- **Endless Frenzy** mode – unlocked after beating stage 25, with an infinite swarm and rotating bosses.
+- **Endless Frenzy** mode – unlocked after beating the final stage (30), with an infinite swarm and rotating bosses. Start it from the title screen, the LEVELS screen or the stage-30 victory screen; your best wave is saved.
 - **Weapons are UNLIMITED** – every weapon (Fly Swatter, spray, rackets, …) can be used forever: no charge gauge, no ammo, no refills. Only **traps** wear out: each has *durability* that only wears while it is working on bugs (a Poison Cake / Honey Decoy is its own HP: once eaten it is gone; a Tesla Coil loses energy with every zap; a Candy Mine has a few blasts). Spent traps fall apart and free their pad, and damaged traps can be repaired from the trap pill. Upgrading a trap refills it.
 - **15 weapons** – Fly Swatter, NOPE-X Spray, Zap Racket, La Chancla, Golden Swatter, then (stages 11-29, every other stage) Frost Blaster, Cherry Bomb, Laser Lane, Shrink Ray, Bug Sniper, Thunder Wand, Party Horn, Chrono Clock, Rolling Pin and Royal Scepter.
 - **16 traps + 1 gadget** – Sticky Glue, Turbo Fan, UV Bug Lamp, Citronella Coil, Honey Decoy, Mini-Vac, then (stages 12-30, every other stage) Poison Cake, Tesla Coil, Syrup Pit, Flambé Burner, Toxic Fogger, Sugar Vortex, Candy Mine, Frosting Fountain, Laser Turret and Phoenix Candle – plus the Glass Dome.
@@ -110,6 +113,7 @@ Heavy stuns (e.g. La Chancla) **interrupt** a boss while it is winding up a move
 - [Three.js](https://threejs.org/) for the 3D scene
 - [Tailwind CSS 4](https://tailwindcss.com/) for UI styling
 - [lucide-react](https://lucide.dev/) icons
+- [@fontsource](https://fontsource.org/) Fredoka & Nunito (self-hosted, inlined into the build)
 
 ## 🚀 Getting started
 
@@ -120,7 +124,7 @@ npm install
 # 2. Start the dev server
 npm run dev
 
-# 3. Build for production (outputs dist/index.html)
+# 3. Type-check + build for production (outputs dist/index.html)
 npm run build
 
 # 4. Preview the production build
@@ -131,12 +135,15 @@ npm run preview
 
 ```
 ├── index.html
+├── public/                   # favicon, PWA icons, manifest, social-share image
 ├── src/
-│   ├── main.tsx              # React entry
+│   ├── main.tsx              # React entry (WebGL check + ErrorBoundary)
+│   ├── fonts.css             # Self-hosted @font-face rules
 │   ├── App.tsx               # HUD, input & screen flow
 │   ├── index.css             # Tailwind + sticker-style UI
 │   ├── components/
 │   │   ├── Overlays.tsx      # Title, level select, shop, pause & result screens
+│   │   ├── ErrorScreens.tsx  # ErrorBoundary + "no WebGL" / crash screens
 │   │   └── ToolIcons.tsx     # SVG icons & brand logo
 │   ├── game/
 │   │   ├── config.ts         # Weapons, traps, bugs, bosses, levels & waves
@@ -168,7 +175,12 @@ Stages are fully data-driven:
 3. Add a table / floor texture for the theme in `src/game/textures.ts`.
 4. Build a NEW creature model in `creaturesA/B.ts`, add its mini stats to `BUGS` (via `miniDef`), a boss to `BOSSES` (same `baseKind`) and the stage to `LEVELS` in `src/game/config.ts`. The mini automatically joins that stage's waves.
 
-The level-select screen, star counter, "Next stage" flow and Endless unlock all adapt to `LEVELS.length` automatically.
+The level-select screen, star counter, "Next stage" flow and Endless unlock (after the last stage) all adapt to `LEVELS.length` automatically.
+
+## 🌐 Publishing notes
+
+- `dist/index.html` is a single self-contained file. The files in `dist/` next to it (`manifest.webmanifest`, icons, `og-image.png`) enable PWA install and a proper favicon when the whole folder is uploaded.
+- Once you know the final domain, make the `og:image` / `twitter:image` URLs in `index.html` absolute (e.g. `https://your-domain/og-image.png`) and add an `og:url` – social networks require absolute image URLs.
 
 ## 💾 Save data
 

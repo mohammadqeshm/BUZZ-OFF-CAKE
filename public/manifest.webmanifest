@@ -1,0 +1,19 @@
+{
+  "name": "BUZZ OFF CAKE — Cake Guard",
+  "short_name": "BUZZ OFF CAKE",
+  "description": "Guard the cakes, squash the bugs, save the party! A colourful 3D bug-swatting tower-defense game.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "display_override": ["fullscreen", "standalone"],
+  "orientation": "any",
+  "background_color": "#2B1810",
+  "theme_color": "#2B1810",
+  "categories": ["games"],
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
+    { "src": "favicon.svg", "sizes": "any", "type": "image/svg+xml" }
+  ]
+}

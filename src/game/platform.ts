@@ -69,6 +69,10 @@ export const platformBridge = {
         }
       }
       merged.unlockedLevel = Math.min(Math.max(1, merged.unlockedLevel), LEVELS.length);
+      // Endless Frenzy belongs to players who beat the FINAL stage. Older saves may carry a stale flag
+      // from when the campaign was shorter, so re-derive it from the stars of the last stage.
+      merged.endlessUnlocked = (merged.stars[LEVELS.length] || 0) > 0;
+      merged.endlessBestWave = Math.max(0, Number(merged.endlessBestWave) || 0);
       return merged;
     } catch {
       return fallback;

@@ -12,6 +12,7 @@ import {
   VolumeX,
   X,
   ArrowRight,
+  Infinity as InfinityIcon,
 } from 'lucide-react';
 import {
   DOME_GADGET,
@@ -31,11 +32,12 @@ import { BrandLogo, CashIcon, EmpireIcon, MoodFaceIcon, StarIcon, ToolIcon } fro
 interface TitleProps {
   save: SaveData;
   onPlay: () => void;
+  onPlayEndless: () => void;
   onOpenLevels: () => void;
   onOpenShop: () => void;
 }
 
-export const TitleOverlay: React.FC<TitleProps> = ({ save, onPlay, onOpenLevels, onOpenShop }) => {
+export const TitleOverlay: React.FC<TitleProps> = ({ save, onPlay, onPlayEndless, onOpenLevels, onOpenShop }) => {
   const hasUpgrade = canAffordAnyUpgrade(save);
   const totalStars = Object.values(save.stars).reduce((a, b) => a + b, 0);
 
@@ -98,6 +100,16 @@ export const TitleOverlay: React.FC<TitleProps> = ({ save, onPlay, onOpenLevels,
             )}
           </button>
         </div>
+
+        {save.endlessUnlocked && (
+          <button
+            onClick={onPlayEndless}
+            className="sticker-btn-sm flex items-center gap-2 rounded-xl bg-[#F59E0B] px-5 py-2 short:py-1 font-display text-base font-bold text-[#2B1810]"
+          >
+            <InfinityIcon className="w-5 h-5 stroke-[2.8]" />
+            <span>ENDLESS FRENZY{save.endlessBestWave > 0 ? ` · BEST W${save.endlessBestWave}` : ''}</span>
+          </button>
+        )}
       </div>
     </div>
   );
@@ -382,6 +394,7 @@ interface ResultProps {
   result: LevelResult;
   save: SaveData;
   onNext: () => void;
+  onEndless: () => void;
   onRetry: () => void;
   onOpenShop: () => void;
   onHome: () => void;
@@ -391,6 +404,7 @@ export const ResultModal: React.FC<ResultProps> = ({
   result,
   save,
   onNext,
+  onEndless,
   onRetry,
   onOpenShop,
   onHome,
@@ -398,6 +412,8 @@ export const ResultModal: React.FC<ResultProps> = ({
   const unlockedMeta = result.newlyUnlocked ? getToolMeta(result.newlyUnlocked) : null;
   const hasUpgrade = canAffordAnyUpgrade(save);
   const hasNext = result.victory && !result.endless && result.levelId < LEVELS.length;
+  // After the final boss the player can jump straight into Endless Frenzy (once unlocked)
+  const canEndless = result.victory && !result.endless && result.levelId === LEVELS.length && save.endlessUnlocked;
 
   return (
     <div className="fixed inset-0 z-30 flex items-center justify-center bg-[#2B1810]/45 backdrop-blur-[2px] p-3 sm:p-5">
@@ -474,6 +490,13 @@ export const ResultModal: React.FC<ResultProps> = ({
         {result.victory && result.levelId === LEVELS.length && (
           <div className="rounded-xl border-2 border-[#2B1810] bg-[#EDE9FE] px-3 py-1.5 mb-3 font-display text-xs font-bold text-[#5B21B6]">
             CAMPAIGN COMPLETE — YOU SAVED EVERY CAKE!
+            {result.unlockedEndless && <div className="text-[#B45309]">♾️ ENDLESS FRENZY UNLOCKED!</div>}
+          </div>
+        )}
+
+        {result.endless && (
+          <div className="rounded-xl border-2 border-[#2B1810] bg-[#FEF3C7] px-3 py-1.5 mb-3 font-display text-xs font-bold text-[#92400E]">
+            BEST WAVE: {Math.max(save.endlessBestWave, result.waveReached)}
           </div>
         )}
 
@@ -508,6 +531,18 @@ export const ResultModal: React.FC<ResultProps> = ({
             </span>
           </div>
         </div>
+
+        {/* Endless Frenzy entry after the final boss */}
+        {canEndless && (
+          <button
+            data-tut="result-endless"
+            onClick={onEndless}
+            className="sticker-btn mb-2.5 w-full flex items-center justify-center gap-2 rounded-2xl bg-[#F59E0B] py-3 font-display text-lg font-bold text-[#2B1810]"
+          >
+            <InfinityIcon className="w-6 h-6 stroke-[3]" />
+            <span>ENDLESS FRENZY</span>
+          </button>
+        )}
 
         {/* Actions */}
         <div className="flex items-center gap-2.5">

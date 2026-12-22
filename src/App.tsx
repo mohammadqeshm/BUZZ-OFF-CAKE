@@ -23,6 +23,7 @@ import {
   ShopModal,
   TitleOverlay,
 } from './components/Overlays';
+import { ContextLostBanner, FatalScreen } from './components/ErrorScreens';
 import { CoinIcon, MoodFaceIcon, ToolIcon } from './components/ToolIcons';
 import { UnlockCinematic } from './components/UnlockCinematic';
 import {
@@ -73,6 +74,8 @@ export function App() {
   const [modal, setModal] = useState<'none' | 'levels' | 'shop'>('none');
   const [dockTab, setDockTab] = useState<'weapons' | 'traps'>('weapons');
   const [showUnlock, setShowUnlock] = useState(false);
+  const [fatal, setFatal] = useState<string | null>(null);
+  const [glLost, setGlLost] = useState(false);
   const [tutStep, setTutStep] = useState<TutorialStep>(() => tutorialInitialStep(platformBridge.loadSave()));
   const tutorialActive = tutStep !== 'done';
   const dockRef = useRef<HTMLDivElement | null>(null);
@@ -102,15 +105,25 @@ export function App() {
     if (!mountRef.current || !fxRef.current) return;
     const initial = platformBridge.loadSave();
     setSave(initial);
-    const engine = new BuzzOffEngine(mountRef.current, fxRef.current, initial, {
-      onHud: (snap) => setHud(snap),
-      onResult: (res, updatedSave) => {
-        setResult(res);
-        setSave(updatedSave);
-        setShowUnlock(!!res.victory && !!res.newlyUnlocked);
-      },
-      onSave: (s) => setSave(s),
-    });
+    let engine: BuzzOffEngine;
+    try {
+      engine = new BuzzOffEngine(mountRef.current, fxRef.current, initial, {
+        onHud: (snap) => setHud(snap),
+        onResult: (res, updatedSave) => {
+          setResult(res);
+          setSave(updatedSave);
+          setShowUnlock(!!res.victory && !!res.newlyUnlocked);
+        },
+        onSave: (s) => setSave(s),
+        onFatal: (msg) => setFatal(msg),
+        onContextLost: (lost) => setGlLost(lost),
+      });
+    } catch (err) {
+      // e.g. WebGL context could not be created even though the probe passed
+      console.error('[BUZZ OFF CAKE] Engine failed to start', err);
+      setFatal(err instanceof Error ? err.message : String(err));
+      return;
+    }
     engineRef.current = engine;
     return () => {
       engine.dispose();
@@ -369,8 +382,14 @@ export function App() {
     );
   };
 
+  if (fatal !== null) {
+    const noGl = /webgl/i.test(fatal);
+    return <FatalScreen kind={noGl ? 'no-webgl' : 'crash'} detail={fatal} />;
+  }
+
   return (
     <div className="relative w-full h-full overflow-hidden select-none">
+      {glLost && <ContextLostBanner />}
       {/* Full-bleed 3D WebGL canvas */}
       <div ref={mountRef} className="absolute inset-0 w-full h-full" />
 
@@ -406,6 +425,7 @@ export function App() {
         <TitleOverlay
           save={save}
           onPlay={() => startLevel(save.unlockedLevel)}
+          onPlayEndless={() => startLevel(ENDLESS_LEVEL_ID)}
           onOpenLevels={() => {
             sound.unlock();
             sound.playUi();
@@ -851,6 +871,7 @@ export function App() {
           result={result}
           save={save}
           onNext={() => startLevel(result.levelId < LEVELS.length ? result.levelId + 1 : ENDLESS_LEVEL_ID)}
+          onEndless={() => startLevel(ENDLESS_LEVEL_ID)}
           onRetry={() => startLevel(result.levelId)}
           onOpenShop={() => {
             sound.playUi();

@@ -1,14 +1,17 @@
 {
-  "name": "react-vite-tailwind",
+  "name": "buzz-off-cake",
   "private": true,
-  "version": "0.0.0",
+  "version": "1.0.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "vite build",
-    "preview": "vite preview"
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@fontsource/fredoka": "^5.3.1",
+    "@fontsource/nunito": "^5.3.1",
     "@types/three": "^0.187.0",
     "clsx": "2.1.1",
     "lucide-react": "^1.95.0",
