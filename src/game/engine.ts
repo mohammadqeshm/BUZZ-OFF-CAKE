@@ -978,7 +978,7 @@ export class BuzzOffEngine {
     this.weaponCharge[id] = Math.max(0, this.weaponCharge[id] - amount);
     if (this.weaponCharge[id] <= 0) {
       this.spawnCallout(`${WEAPONS[id].name.toUpperCase()} EMPTY!`, 0, 1.9, 1.1, '#EF4444', 1.25, true);
-      sound.playBite();
+      sound.playEmpty();
       if (this.activeWeapon === id) {
         const next = WEAPON_ORDER.find((w) => this.save.unlockedTools.includes(w) && this.weaponCharge[w] > 0.01);
         if (next) this.activeWeapon = next;
@@ -992,7 +992,7 @@ export class BuzzOffEngine {
     this.emptyNoticeAt = now;
     const cost = this.weaponRefillCost(id);
     this.spawnCallout(`EMPTY! REFILL ${cost}c`, this.pointerWorld.x, 1.2, this.pointerWorld.z, '#EF4444', 1.0, true);
-    sound.playArmorClink();
+    sound.playEmpty();
   }
 
   // ----- Trap durability -----
@@ -1082,7 +1082,7 @@ export class BuzzOffEngine {
     if (!tr.warned && tr.kind !== 'mine') {
       tr.warned = true;
       this.spawnCallout(this.isLure(tr.kind) ? 'ALMOST GONE!' : 'NEEDS REPAIR!', tr.x, 1.9, tr.z, '#F87171', 1.05, true);
-      sound.playArmorClink();
+      sound.playEmpty();
     } else if (!tr.warned) {
       tr.warned = true;
       this.spawnCallout('LAST BLAST!', tr.x, 1.9, tr.z, '#F87171', 1.05, true);
@@ -1152,7 +1152,7 @@ export class BuzzOffEngine {
     this.spawnBurst(tr.x, 0.6, tr.z, color, 14, 3.4);
     this.spawnRing(tr.x, tr.z, color, 0.4, 1.7, 0.4);
     this.spawnCallout(text, tr.x, 1.5, tr.z, color, 1.15, true);
-    sound.playDecoyPop();
+    sound.playTrapBreak();
     this.emitHud();
   }
 
@@ -1299,7 +1299,7 @@ export class BuzzOffEngine {
             this.spawnRing(tr.x, tr.z, '#FDE047', 0.2, range * 0.9, 0.3);
             this.spawnBurst(tr.x, 0.8, tr.z, '#FDBA74', 20, 5.2);
             this.spawnCallout('FLARE!', tr.x, 1.7, tr.z, '#FDBA74', 1.2, true);
-            sound.playChancla();
+            sound.playFire();
             for (const b of victims) {
               b.stunTimer = Math.max(b.stunTimer, b.isBoss ? 0.15 : 0.5);
               this.damageBug(b, dps * 2.4, true, 'trap', tr.x, tr.z, 2.6);
@@ -1364,7 +1364,7 @@ export class BuzzOffEngine {
             this.spawnBurst(tr.x, 0.8, tr.z, '#E9D5FF', 24, 6);
             this.spawnCallout('SUPERNOVA!', tr.x, 1.8, tr.z, '#E9D5FF', 1.3, true);
             this.shakeAmp = Math.max(this.shakeAmp, 0.28);
-            sound.playChancla();
+            sound.playSupernova();
             for (const b of pile) {
               b.stunTimer = Math.max(b.stunTimer, b.isBoss ? 0.3 : 0.9);
               this.damageBug(b, dps * 4.2, true, 'trap', tr.x, tr.z, 3.2);
@@ -1390,7 +1390,7 @@ export class BuzzOffEngine {
             this.spawnBurst(tr.x, 0.5, tr.z, '#FDA4AF', 22, 6);
             this.spawnCallout('KABOOM!', tr.x, 1.4, tr.z, '#FDE047', 1.3, true);
             this.shakeAmp = Math.max(this.shakeAmp, 0.3);
-            sound.playChancla();
+            sound.playExplosion();
             for (const b of this.bugsNear(tr.x, tr.z, R)) {
               b.stunTimer = Math.max(b.stunTimer, b.isBoss ? 0.3 : 0.8);
               this.damageBug(b, dps, true, 'trap', tr.x, tr.z, 5.5);
@@ -1443,7 +1443,7 @@ export class BuzzOffEngine {
             const end = new THREE.Vector3(target.x, target.y + 0.3, target.z);
             this.spawnLightning(muzzle, end, '#FB7185');
             this.spawnLightning(muzzle, end, '#FFFFFF');
-            sound.playZap(true);
+            sound.playTurret();
             this.damageBug(target, dps, true, 'zap', tr.x, tr.z, 0.8);
             this.wearTrap(tr, 3.6);
           }
@@ -1477,7 +1477,7 @@ export class BuzzOffEngine {
             this.spawnRing(dead.x, dead.z, '#FB923C', 0.4, 3.4, 0.6);
             this.spawnBurst(dead.x, 1.0, dead.z, '#FDBA74', 20, 4.5);
             this.spawnCallout('REBORN!', dead.x, 2.0, dead.z, '#FDBA74', 1.4, true);
-            sound.playVictory();
+            sound.playMagic();
           }
         }
         break;
@@ -2257,7 +2257,7 @@ export class BuzzOffEngine {
     const inR = (b: BugEntity, r = hitR) => b.hp > 0 && b.kind !== 'golden' && Math.hypot(b.x - x, b.z - z) <= r + b.radius;
     switch (id) {
       case 'frostgun': {
-        sound.playSpray();
+        sound.playFrost();
         this.spawnRing(x, z, '#7DD3FC', 0.3, radius * 1.1, 0.3);
         this.spawnBurst(x, 0.5, z, '#BAE6FD', 10, 3);
         for (const b of [...this.bugs]) {
@@ -2276,7 +2276,7 @@ export class BuzzOffEngine {
         this.spawnCallout('KABOOM!', x, 1.6, z, '#FDE047', 1.5, true);
         this.shakeAmp = Math.max(this.shakeAmp, 0.4);
         this.hitstop = Math.max(this.hitstop, 0.05);
-        sound.playChancla();
+        sound.playExplosion();
         for (const b of [...this.bugs]) {
           if (!inR(b)) continue;
           b.stunTimer = Math.max(b.stunTimer, b.isBoss ? 0.4 : 0.9);
@@ -2295,7 +2295,7 @@ export class BuzzOffEngine {
         for (let zz = -4; zz <= 4; zz += 2) this.spawnRing(x, zz, '#EC4899', 0.3, 1.3, 0.35);
         this.spawnCallout('PEW PEW!', x, 1.8, z, '#F472B6', 1.3, true);
         this.shakeAmp = Math.max(this.shakeAmp, 0.22);
-        sound.playZap(true);
+        sound.playLaser();
         for (const b of [...this.bugs]) {
           if (b.hp <= 0 || b.kind === 'golden') continue;
           if (Math.abs(b.x - x) <= radius + b.radius * 0.4) this.damageBug(b, damage, true, 'gear', x, b.z, def.knockback);
@@ -2303,7 +2303,7 @@ export class BuzzOffEngine {
         break;
       }
       case 'shrink': {
-        sound.playZap(false);
+        sound.playShrink();
         this.spawnRing(x, z, '#22D3EE', radius, 0.3, 0.4);
         this.spawnBurst(x, 0.6, z, '#67E8F9', 10, 2.6);
         for (const b of [...this.bugs]) {
@@ -2326,7 +2326,7 @@ export class BuzzOffEngine {
             target = b;
           }
         }
-        sound.playZap(true);
+        sound.playSniper();
         this.spawnRing(x, z, '#E2E8F0', 0.2, 1.0, 0.22);
         if (target) {
           this.spawnLightning(new THREE.Vector3(target.x + 3, 7, target.z - 4), new THREE.Vector3(target.x, target.y + 0.3, target.z), '#F8FAFC');
@@ -2341,7 +2341,7 @@ export class BuzzOffEngine {
       case 'storm': {
         const pool = this.foes().sort(() => Math.random() - 0.5);
         const n = 3 + Math.floor(lvl * 0.6);
-        sound.playZap(true);
+        sound.playThunder();
         if (pool.length > 0) this.spawnCallout('THUNDER!', x, 1.8, z, '#A5B4FC', 1.3, true);
         for (const b of pool.slice(0, n)) {
           this.spawnLightning(new THREE.Vector3(b.x + (Math.random() - 0.5), 7, b.z - 0.5), new THREE.Vector3(b.x, b.y + 0.3, b.z), '#FDE047');
@@ -2353,7 +2353,7 @@ export class BuzzOffEngine {
         break;
       }
       case 'horn': {
-        sound.playBossHorn();
+        sound.playPartyHorn();
         this.spawnRing(x, z, '#FB7185', 0.4, radius, 0.5);
         this.spawnRing(x, z, '#FDE68A', 0.3, radius * 0.7, 0.4);
         let hits = 0;
@@ -2379,7 +2379,7 @@ export class BuzzOffEngine {
         this.fx.timeSlow = Math.max(this.fx.timeSlow, 4.5 + lvl * 0.4);
         this.spawnRing(0, 0, '#A78BFA', 1, 12, 0.8);
         this.spawnCallout('TIME WARP!', 0, 2.3, 0.6, '#C4B5FD', 1.4, true);
-        sound.playDome();
+        sound.playTimeWarp();
         for (const b of foes) {
           b.slowTimer = Math.max(b.slowTimer, 4.5);
           b.slowFactor = Math.min(b.slowFactor, 0.4);
@@ -2389,7 +2389,7 @@ export class BuzzOffEngine {
         break;
       }
       case 'rollpin': {
-        sound.playChancla();
+        sound.playRollingPin();
         for (let xx = -6; xx <= 6; xx += 2) this.spawnRing(xx, z, '#D97706', 0.3, 1.3, 0.35);
         this.spawnCallout('ROLL OUT!', x, 1.6, z, '#FDE68A', 1.3, true);
         this.shakeAmp = Math.max(this.shakeAmp, 0.3);
@@ -2409,7 +2409,7 @@ export class BuzzOffEngine {
           this.weaponCd[id] = 0;
           break;
         }
-        sound.playDome();
+        sound.playMagic();
         this.spawnRing(0, 0, '#E879F9', 1, 14, 0.8);
         this.spawnConfetti(0, 2.2, 0.5, 34);
         this.spawnCallout('ALL BOW!', 0, 2.3, 0.6, '#F0ABFC', 1.5, true);
@@ -2551,7 +2551,7 @@ export class BuzzOffEngine {
     this.spawnBurst(b.x, Math.max(0.35, b.y), b.z, b.splatColor, b.isBoss ? 26 : 8, b.isBoss ? 6.0 : 3.3);
 
     if (source === 'vac') sound.playSlurp();
-    else sound.playSplat(this.combo);
+    else sound.playBugDeath(b.kind, b.isBoss, this.combo);
 
     // Punchy meme callouts (throttled for clean readability!)
     const now = performance.now();
@@ -3193,7 +3193,7 @@ export class BuzzOffEngine {
       tr.popScale = 1.35;
       this.spawnRing(tr.x, tr.z, '#FACC15', 0.3, 1.5, 0.3);
       this.bossHurtTrap(tr, 0.12, 1.6, '#FACC15', 'DAZED!');
-      sound.playDecoyPop();
+      sound.playTrapLand();
     }
   }
 
@@ -3224,7 +3224,7 @@ export class BuzzOffEngine {
     this.spawnRing(x, z, '#FFFFFF', 0.2, R * 0.75, 0.28);
     this.spawnBurst(x, 0.5, z, color, 16, 5);
     this.shakeAmp = Math.max(this.shakeAmp, 0.42);
-    sound.playChancla();
+    sound.playSlam();
     for (const tr of this.traps) {
       if (tr.fly) continue;
       if (Math.hypot(tr.x - x, tr.z - z) <= R + 0.35) this.bossHurtTrap(tr, wearPct, jam, color, 'JAMMED!');
@@ -3405,7 +3405,7 @@ export class BuzzOffEngine {
       this.showBanner(`${b.bossDef?.name ?? 'BOSS'} IS ENRAGED!`, 'FASTER & MEANER!', 'boss');
       this.shakeAmp = Math.max(this.shakeAmp, 0.35);
       this.spawnRing(b.x, b.z, '#EF4444', 0.5, 4.4, 0.6);
-      sound.playBossHorn();
+      sound.playBossRage();
     }
 
     // Shell upkeep
@@ -3533,7 +3533,7 @@ export class BuzzOffEngine {
         this.showBanner('GUST!', 'AIM AGAINST THE WIND', 'info');
         for (let i = 0; i < 3; i++) this.spawnRing(b.x, b.z, col, 0.4 + i * 0.3, 5 + i * 1.4, 0.5 + i * 0.12);
         this.shakeAmp = Math.max(this.shakeAmp, 0.22);
-        sound.playFan();
+        sound.playGust();
         break;
       }
       case 'screech': {
@@ -3542,7 +3542,7 @@ export class BuzzOffEngine {
         for (let i = 0; i < 4; i++) this.spawnRing(b.x, b.z, col, 0.3 + i * 0.2, 6 + i * 1.5, 0.5 + i * 0.14);
         for (const t of this.treats) if (t.hp > 0) t.ouchTimer = 0.6;
         this.shakeAmp = Math.max(this.shakeAmp, 0.3);
-        sound.playZap(true);
+        sound.playScreech();
         break;
       }
       case 'web': {
@@ -3622,7 +3622,7 @@ export class BuzzOffEngine {
         mesh.position.y = 0.5 * b.scale;
         b.visual.root.add(mesh);
         rt.shieldMesh = mesh;
-        sound.playArmorClink();
+        sound.playShieldUp();
         break;
       }
       case 'blink': {
@@ -3636,7 +3636,7 @@ export class BuzzOffEngine {
         this.clearTele(act);
         this.spawnBurst(b.x, 0.8, b.z, col, 14, 4);
         this.spawnRing(b.x, b.z, col, 0.3, 2, 0.35);
-        sound.playZap(false);
+        sound.playBlink();
         break;
       }
       case 'rally': {
@@ -3668,7 +3668,7 @@ export class BuzzOffEngine {
           act.hit.add(tr.id);
           this.bossHurtTrap(tr, 0.38, 3.2, spec.color, 'SMASHED!');
           this.shakeAmp = Math.max(this.shakeAmp, 0.3);
-          sound.playDecoyPop();
+          sound.playTrapLand();
         }
       }
       const tt = this.findNearestTreat(b.x, b.z);
@@ -3742,7 +3742,7 @@ export class BuzzOffEngine {
     this.dropShield(b);
     this.spawnBurst(b.x, 0.9, b.z, rt.act?.spec.color ?? '#7DD3FC', 22, 5);
     this.spawnRing(b.x, b.z, '#FFFFFF', 0.4, 3.2, 0.45);
-    sound.playDecoyPop();
+    sound.playShieldBreak();
     this.dizzy(b, 1.3, 3.6, 'SHELL CRACKED!');
   }
 
@@ -3812,7 +3812,7 @@ export class BuzzOffEngine {
       this.spawnRing(s.tx, s.tz, s.color, 0.3, 2.4, 0.4);
       this.spawnBurst(s.tx, 0.7, s.tz, s.color, 16, 5);
       this.shakeAmp = Math.max(this.shakeAmp, 0.28);
-      sound.playChancla();
+      sound.playExplosion();
       if (s.trapId !== null) {
         for (const tr of this.traps) {
           if (tr.fly) continue;
@@ -3830,7 +3830,7 @@ export class BuzzOffEngine {
     this.spawnBurst(s.x, 1.0, s.z, s.color, 10, 3.6);
     this.spawnRing(s.x, s.z, '#FFFFFF', 0.2, 1.1, 0.25);
     this.spawnCallout('POP!', s.x, 1.5, s.z, '#FFFFFF', 0.95, true);
-    sound.playSplat(2);
+    sound.playPop();
     this.removeShot(s);
   }
 

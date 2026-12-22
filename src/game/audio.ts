@@ -1,366 +1,664 @@
-const PENTATONIC = [523.25, 587.33, 659.25, 783.99, 880.0, 1046.5, 1174.66, 1318.5];
+import type { BugKind } from './types';
+
+/**
+ * File-based audio player. Every sound in the game is a real audio file shipped in
+ * `public/audio/` (no sound is synthesised in code):
+ *   - sfx/       OGG effects (used by every modern browser)
+ *   - sfx-mp3/   the same effects as MP3, only downloaded by browsers without OGG support (older iPhones)
+ *   - music/     seamless MP3 loops
+ */
+const AUDIO_DIR = 'audio';
+
+type SfxDef = {
+  /** File name(s) without extension. With several files a random one is picked every time. */
+  files: string[];
+  vol?: number;
+  /** Minimum time between two plays (ms), so crowds never turn into a wall of noise. */
+  gap?: number;
+  /** Random pitch variation, 0.05 = ±5%. */
+  jitter?: number;
+  /** Lower the music for this many seconds so the jingle can shine. */
+  duck?: number;
+};
+
+const SFX = {
+  // Weapons
+  swatHit: { files: ['swat_hit_1', 'swat_hit_2', 'swat_hit_3'], gap: 40, jitter: 0.05 },
+  swatMiss: { files: ['swat_miss_1', 'swat_miss_2'], gap: 40, jitter: 0.06 },
+  swatGold: { files: ['swat_gold'], gap: 40, jitter: 0.02 },
+  spray: { files: ['spray_1', 'spray_2'], gap: 75, jitter: 0.08 },
+  zapSmall: { files: ['zap_small'], gap: 70, jitter: 0.08 },
+  zapBig: { files: ['zap_big_1', 'zap_big_2'], gap: 80, jitter: 0.06 },
+  chancla: { files: ['chancla'], gap: 60, jitter: 0.04 },
+  frost: { files: ['frost'], gap: 80, jitter: 0.03 },
+  explosion: { files: ['explosion_1', 'explosion_2'], gap: 90, jitter: 0.06 },
+  laser: { files: ['laser'], gap: 80, jitter: 0.03 },
+  shrink: { files: ['shrink'], gap: 80, jitter: 0.04 },
+  sniper: { files: ['sniper'], gap: 80, jitter: 0.03 },
+  thunder: { files: ['thunder'], gap: 120, jitter: 0.05 },
+  partyHorn: { files: ['party_horn'], gap: 150 },
+  timeWarp: { files: ['time_warp'], gap: 200 },
+  rollingPin: { files: ['rolling_pin'], gap: 100, jitter: 0.04 },
+  magic: { files: ['magic'], gap: 250 },
+  empty: { files: ['nope'], gap: 250 },
+
+  // Bugs & bosses
+  splat: { files: ['splat_1', 'splat_2', 'splat_3', 'splat_4'], gap: 35, jitter: 0.05 },
+  buzzDeath: { files: ['mosquito_die_1', 'mosquito_die_2', 'mosquito_die_3'], gap: 35, jitter: 0.06 },
+  pop: { files: ['pop'], gap: 40, jitter: 0.06 },
+  clink: { files: ['clink_1', 'clink_2'], gap: 60, jitter: 0.05 },
+  bossHorn: { files: ['boss_horn'], gap: 400, duck: 1.8 },
+  bossRage: { files: ['boss_rage'], gap: 400 },
+  bossDeath: { files: ['boss_die'], gap: 200 },
+  slam: { files: ['slam'], gap: 90, jitter: 0.05 },
+  gust: { files: ['gust'], gap: 400 },
+  screech: { files: ['screech'], gap: 300 },
+  blink: { files: ['blink'], gap: 90, jitter: 0.04 },
+  shieldUp: { files: ['shield_up'], gap: 200 },
+  shieldBreak: { files: ['shield_break'], gap: 200 },
+
+  // Traps & gadgets
+  place: { files: ['place'], gap: 40, jitter: 0.03 },
+  upgrade: { files: ['upgrade'], gap: 90 },
+  trapBreak: { files: ['trap_break'], gap: 90, jitter: 0.05 },
+  trapLand: { files: ['trap_land'], gap: 90, jitter: 0.05 },
+  turret: { files: ['turret'], gap: 80, jitter: 0.05 },
+  fire: { files: ['fire'], gap: 120, jitter: 0.05 },
+  supernova: { files: ['supernova'], gap: 200 },
+  glue: { files: ['glue_1', 'glue_2'], gap: 260, jitter: 0.08 },
+  fan: { files: ['fan'], gap: 380, jitter: 0.05 },
+  slurp: { files: ['slurp'], gap: 60, jitter: 0.07 },
+  dome: { files: ['dome'], gap: 200 },
+
+  // Cakes, coins & UI
+  bite: { files: ['bite_1', 'bite_2'], gap: 220, jitter: 0.07 },
+  cakeKo: { files: ['cake_ko'], gap: 300 },
+  coin: { files: ['coin'], gap: 48 },
+  cash: { files: ['cash'], gap: 80 },
+  click: { files: ['ui_click'], gap: 40 },
+  sugarRush: { files: ['sugar_rush'], gap: 300 },
+  waveClear: { files: ['wave_clear'], gap: 300, duck: 1.2 },
+  victory: { files: ['victory'], gap: 500, duck: 3 },
+  defeat: { files: ['defeat'], gap: 500, duck: 2.8 },
+  revealCharge: { files: ['reveal_charge'], gap: 300, duck: 1.5 },
+  revealBoom: { files: ['reveal_boom'], gap: 300, duck: 1.8 },
+} satisfies Record<string, SfxDef>;
+
+type SfxName = keyof typeof SFX;
+
+export type BgmMode = 'calm' | 'play' | 'boss';
+
+/** `len` is the loop length in seconds. Each file carries LOOP_PAD extra seconds on both ends, so loops are gapless. */
+const MUSIC: Record<BgmMode, { file: string; len: number }> = {
+  calm: { file: 'menu', len: 40 },
+  play: { file: 'play', len: 72.72728 },
+  boss: { file: 'boss', len: 49.23077 },
+};
+const LOOP_PAD = 0.1;
+
+const SFX_LEVEL = 0.65;
+const MUSIC_LEVEL = 0.45;
+const DUCKED = 0.3;
+const FADE = 0.6;
+const MAX_VOICES = 18;
+
+/** Coins climb a pentatonic scale while they keep dropping in quick succession. */
+const COIN_STEPS = [1, 1.125, 1.25, 1.5, 1.667, 2];
+
+/** Winged insects die with a real (falling) buzz; the value is their pitch. */
+const BUZZERS: Partial<Record<BugKind, number>> = {
+  mosquito: 1,
+  fruitfly: 1.2,
+  fly: 0.85,
+  wasp: 0.75,
+  moth: 0.7,
+  firefly: 0.9,
+  ladybug: 0.8,
+  cicada: 0.75,
+  dragonfly: 0.7,
+  queenbee: 0.75,
+};
+
+type LegacyAudioWindow = {
+  webkitAudioContext?: typeof AudioContext;
+  webkitOfflineAudioContext?: typeof OfflineAudioContext;
+};
+
+type MusicVoice = { mode: BgmMode; stop: () => void };
 
 export class SoundEngine {
   private ctx: AudioContext | null = null;
-  private noiseBuf: AudioBuffer | null = null;
   private sfxGain: GainNode | null = null;
   private musicGain: GainNode | null = null;
   private sfxMuted = false;
   private musicMuted = false;
   private hiddenMuted = false;
-  private bgmTimer: number | null = null;
-  private bgmStep = 0;
-  private bgmMode: 'calm' | 'play' | 'boss' = 'calm';
-  private lastSprayAt = 0;
-  private lastCoinAt = 0;
-  private lastBiteAt = 0;
-  private lastGlueAt = 0;
-  private lastFanAt = 0;
-  private coinStreak = 0;
+  private lastUnlockAt = -Infinity;
 
+  private useOgg = true;
+  private decoder: BaseAudioContext | null = null;
+  private buffers = new Map<string, AudioBuffer>();
+  /** Plain <audio> players, used only when the page may not fetch files (index.html opened from disk). */
+  private elements = new Map<string, HTMLAudioElement>();
+  private musicFiles = new Map<BgmMode, Promise<ArrayBuffer | null>>();
+
+  private lastPlayed = new Map<SfxName, number>();
+  private lastVariant = new Map<SfxName, number>();
+  private voices = 0;
+  private coinStreak = 0;
+  private lastCoinAt = 0;
+
+  private bgmMode: BgmMode = 'calm';
+  private music: MusicVoice | null = null;
+  private musicLoading: BgmMode | null = null;
+
+  constructor() {
+    if (typeof window === 'undefined') return;
+    this.useOgg = !!document.createElement('audio').canPlayType('audio/ogg; codecs="vorbis"');
+    const legacy = window as unknown as LegacyAudioWindow;
+    const Offline = window.OfflineAudioContext || legacy.webkitOfflineAudioContext;
+    try {
+      // Decoding through an offline context lets us prepare every file before the first tap
+      // without touching the browser's autoplay policy.
+      if (Offline) this.decoder = new Offline(1, 1, 44100);
+    } catch {
+      this.decoder = null;
+    }
+    this.preloadSfx();
+
+    // Browsers only allow audio after a user gesture (and phones may interrupt it later on),
+    // so any tap / click / key press starts or resumes the sound.
+    const wake = () => {
+      if (!this.ctx || this.ctx.state !== 'running') this.unlock();
+    };
+    for (const ev of ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown']) {
+      window.addEventListener(ev, wake, { capture: true, passive: true });
+    }
+  }
+
+  // ----- loading -----
+
+  private sfxUrl(file: string, ogg = this.useOgg) {
+    return ogg ? `${AUDIO_DIR}/sfx/${file}.ogg` : `${AUDIO_DIR}/sfx-mp3/${file}.mp3`;
+  }
+
+  private async fetchFile(url: string): Promise<ArrayBuffer> {
+    if (window.location.protocol === 'file:') throw new Error('fetch is blocked on file://');
+    const res = await fetch(url);
+    if (!res.ok) throw new Error(`${res.status} ${url}`);
+    return res.arrayBuffer();
+  }
+
+  private decode(data: ArrayBuffer): Promise<AudioBuffer> {
+    return new Promise((resolve, reject) => {
+      if (!this.decoder) return reject(new Error('Web Audio unavailable'));
+      // Old Safari only knows the callback form, everything else also returns a promise.
+      const p = this.decoder.decodeAudioData(data, resolve, reject) as Promise<AudioBuffer> | undefined;
+      p?.catch(reject);
+    });
+  }
+
+  private preloadSfx() {
+    const files = new Set(Object.values(SFX).flatMap((d) => d.files));
+    files.forEach((file) => void this.loadSfx(file));
+  }
+
+  private async loadSfx(file: string) {
+    try {
+      this.buffers.set(file, await this.decode(await this.fetchFile(this.sfxUrl(file))));
+      return;
+    } catch {
+      // fall through
+    }
+    if (window.location.protocol !== 'file:' && this.useOgg) {
+      try {
+        this.buffers.set(file, await this.decode(await this.fetchFile(this.sfxUrl(file, false))));
+        return;
+      } catch {
+        // fall through
+      }
+    }
+    const el = new Audio(this.sfxUrl(file));
+    el.preload = 'auto';
+    this.elements.set(file, el);
+  }
+
+  // ----- autoplay, mute & visibility -----
+
+  /** Must be called from a user gesture. Safe to call as often as you like. */
   public unlock() {
     if (typeof window === 'undefined') return;
+    this.lastUnlockAt = performance.now();
     if (!this.ctx) {
-      const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+      const AudioCtx = window.AudioContext || (window as unknown as LegacyAudioWindow).webkitAudioContext;
       if (!AudioCtx) return;
       try {
         this.ctx = new AudioCtx();
         this.sfxGain = this.ctx.createGain();
         this.musicGain = this.ctx.createGain();
-        this.sfxGain.connect(this.ctx.destination);
+        // Gentle limiter: many effects at once stay punchy without clipping
+        const limiter = this.ctx.createDynamicsCompressor();
+        limiter.threshold.value = -8;
+        limiter.knee.value = 6;
+        limiter.ratio.value = 14;
+        limiter.attack.value = 0.001;
+        limiter.release.value = 0.14;
+        this.sfxGain.connect(limiter);
+        limiter.connect(this.ctx.destination);
         this.musicGain.connect(this.ctx.destination);
-        this.noiseBuf = this.createNoiseBuffer(this.ctx);
+        this.ctx.onstatechange = () => this.updateMusic();
         this.applyGains();
-        this.startBgmLoop();
       } catch {
         this.ctx = null;
+        return;
       }
-    } else if (this.ctx.state === 'suspended') {
-      this.ctx.resume().catch(() => {});
     }
-  }
-
-  private createNoiseBuffer(ctx: AudioContext): AudioBuffer {
-    const len = ctx.sampleRate * 1.0;
-    const buf = ctx.createBuffer(1, len, ctx.sampleRate);
-    const data = buf.getChannelData(0);
-    for (let i = 0; i < len; i++) {
-      data[i] = Math.random() * 2 - 1;
-    }
-    return buf;
+    if (this.ctx.state !== 'running' && !this.hiddenMuted) this.ctx.resume().catch(() => {});
+    this.updateMusic();
   }
 
   public setMuted(sfx: boolean, music: boolean) {
-    this.sfxMuted = sfx;
-    this.musicMuted = music;
-    this.applyGains();
+    // Called on every save: leave a running music duck alone unless a switch really changed
+    if (sfx !== this.sfxMuted || music !== this.musicMuted) {
+      this.sfxMuted = sfx;
+      this.musicMuted = music;
+      this.applyGains();
+    }
+    this.updateMusic();
   }
 
   public setHidden(hidden: boolean) {
     this.hiddenMuted = hidden;
     this.applyGains();
+    if (this.ctx) {
+      // Freeze everything while the tab is in the background, then carry on where it stopped
+      if (hidden) this.ctx.suspend().catch(() => {});
+      else this.ctx.resume().catch(() => {});
+    }
+    this.updateMusic();
   }
 
-  public setBgmMode(mode: 'calm' | 'play' | 'boss') {
+  public setBgmMode(mode: BgmMode) {
     this.bgmMode = mode;
+    this.updateMusic();
   }
 
   private applyGains() {
     if (!this.ctx || !this.sfxGain || !this.musicGain) return;
     const now = this.ctx.currentTime;
-    this.sfxGain.gain.setTargetAtTime(this.sfxMuted || this.hiddenMuted ? 0 : 0.42, now, 0.03);
-    this.musicGain.gain.setTargetAtTime(this.musicMuted || this.hiddenMuted ? 0 : 0.11, now, 0.08);
+    this.sfxGain.gain.setTargetAtTime(this.sfxMuted ? 0 : SFX_LEVEL, now, 0.03);
+    this.musicGain.gain.cancelScheduledValues(now);
+    this.musicGain.gain.setTargetAtTime(this.musicMuted ? 0 : MUSIC_LEVEL, now, 0.08);
   }
 
-  private ready(): boolean {
-    return !!(this.ctx && this.sfxGain && this.ctx.state === 'running' && !this.sfxMuted && !this.hiddenMuted);
+  private duckMusic(seconds: number) {
+    if (!this.ctx || !this.musicGain || this.musicMuted) return;
+    const now = this.ctx.currentTime;
+    const g = this.musicGain.gain;
+    g.cancelScheduledValues(now);
+    g.setTargetAtTime(MUSIC_LEVEL * DUCKED, now, 0.05);
+    g.setTargetAtTime(MUSIC_LEVEL, now + seconds, 0.3);
   }
 
-  private tone(
-    freqStart: number,
-    freqEnd: number,
-    dur: number,
-    type: OscillatorType,
-    vol: number,
-    delay = 0,
-    dest?: AudioNode
-  ) {
-    if (!this.ctx) return;
-    const target = dest || this.sfxGain;
-    if (!target) return;
-    const t = this.ctx.currentTime + delay;
-    const osc = this.ctx.createOscillator();
-    const g = this.ctx.createGain();
-    osc.type = type;
-    osc.frequency.setValueAtTime(Math.max(30, freqStart), t);
-    if (freqEnd !== freqStart) {
-      osc.frequency.exponentialRampToValueAtTime(Math.max(30, freqEnd), t + dur);
+  // ----- effects -----
+
+  private play(name: SfxName, rate = 1, vol = 1) {
+    if (this.sfxMuted || this.hiddenMuted) return;
+    const def: SfxDef = SFX[name];
+    const now = performance.now();
+    if (now - (this.lastPlayed.get(name) ?? -Infinity) < (def.gap ?? 0)) return;
+
+    // Never repeat the same variation twice in a row
+    let v = Math.floor(Math.random() * def.files.length);
+    if (def.files.length > 1 && v === this.lastVariant.get(name)) v = (v + 1) % def.files.length;
+    const file = def.files[v];
+    const pitch = rate * (1 + (Math.random() * 2 - 1) * (def.jitter ?? 0));
+    const volume = vol * (def.vol ?? 1);
+
+    const buffer = this.buffers.get(file);
+    // Jingles always get through, even in the biggest crowd
+    if (this.voices >= MAX_VOICES && !def.duck) return;
+    if (buffer) {
+      if (!this.ctx || !this.sfxGain) return;
+      // The very first tap: the context needs a few ms to start, the effect is queued until then
+      if (this.ctx.state !== 'running' && now - this.lastUnlockAt > 300) return;
+      const src = this.ctx.createBufferSource();
+      const gain = this.ctx.createGain();
+      src.buffer = buffer;
+      src.playbackRate.value = pitch;
+      gain.gain.value = volume;
+      src.connect(gain);
+      gain.connect(this.sfxGain);
+      this.voices++;
+      src.onended = () => {
+        this.voices--;
+        gain.disconnect();
+      };
+      src.start();
+    } else {
+      const el = this.elements.get(file);
+      if (!el || this.lastUnlockAt === -Infinity) return;
+      const shot = el.cloneNode() as HTMLAudioElement;
+      shot.volume = Math.min(1, volume * SFX_LEVEL);
+      shot.preservesPitch = false;
+      shot.playbackRate = pitch;
+      this.voices++;
+      shot.onended = () => {
+        this.voices--;
+      };
+      shot.play().catch(() => {
+        this.voices--;
+      });
     }
-    g.gain.setValueAtTime(0.0001, t);
-    g.gain.linearRampToValueAtTime(vol, t + Math.min(0.012, dur * 0.2));
-    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-    osc.connect(g);
-    g.connect(target);
-    osc.start(t);
-    osc.stop(t + dur + 0.02);
-  }
-
-  private noise(dur: number, filterFreq: number, q: number, type: BiquadFilterType, vol: number, delay = 0) {
-    if (!this.ctx || !this.noiseBuf || !this.sfxGain) return;
-    const t = this.ctx.currentTime + delay;
-    const src = this.ctx.createBufferSource();
-    src.buffer = this.noiseBuf;
-    const flt = this.ctx.createBiquadFilter();
-    flt.type = type;
-    flt.frequency.setValueAtTime(filterFreq, t);
-    flt.Q.setValueAtTime(q, t);
-    const g = this.ctx.createGain();
-    g.gain.setValueAtTime(0.0001, t);
-    g.gain.linearRampToValueAtTime(vol, t + 0.008);
-    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-    src.connect(flt);
-    flt.connect(g);
-    g.connect(this.sfxGain);
-    src.start(t, Math.random() * 0.4, dur + 0.02);
+    this.lastPlayed.set(name, now);
+    this.lastVariant.set(name, v);
+    if (def.duck) this.duckMusic(def.duck);
   }
 
   public playSwat(hit: boolean, golden = false) {
-    if (!this.ready()) return;
-    // Crisp plastic whoosh + slap
-    this.noise(0.075, hit ? 1900 : 1200, 1.1, 'bandpass', hit ? 0.55 : 0.28);
-    this.tone(hit ? 320 : 240, hit ? 85 : 110, 0.09, 'triangle', hit ? 0.5 : 0.2);
-    if (golden) {
-      this.tone(880, 1320, 0.14, 'sine', 0.28, 0.01);
-      this.tone(1320, 1760, 0.18, 'triangle', 0.2, 0.04);
-    }
+    this.play(hit ? (golden ? 'swatGold' : 'swatHit') : 'swatMiss');
   }
 
   public playSplat(combo = 1) {
-    if (!this.ready()) return;
-    const pitch = Math.min(1.65, 0.95 + combo * 0.05);
-    this.tone(260 * pitch, 540 * pitch, 0.065, 'sine', 0.28);
-    this.tone(420 * pitch, 140 * pitch, 0.09, 'triangle', 0.22, 0.025);
-    this.noise(0.06, 2400 * pitch, 1.8, 'bandpass', 0.26);
+    this.play('splat', Math.min(1.35, 0.94 + combo * 0.03));
+  }
+
+  /** A bug was defeated: winged insects buzz out, bosses go down big, everything else splats. */
+  public playBugDeath(kind: BugKind, isBoss: boolean, combo = 1) {
+    if (isBoss) return this.play('bossDeath');
+    const buzz = BUZZERS[kind];
+    if (buzz === undefined) return this.playSplat(combo);
+    this.play('buzzDeath', buzz * Math.min(1.2, 0.97 + combo * 0.02));
   }
 
   public playSpray() {
-    if (!this.ready()) return;
-    const now = performance.now();
-    if (now - this.lastSprayAt < 75) return;
-    this.lastSprayAt = now;
-    this.noise(0.11, 3600 + Math.random() * 700, 1.4, 'highpass', 0.22);
+    this.play('spray');
   }
 
   public playZap(big = false) {
-    if (!this.ready()) return;
-    const base = big ? 980 : 1250;
-    this.tone(base, 220, big ? 0.14 : 0.095, 'sawtooth', big ? 0.3 : 0.2);
-    this.tone(base * 1.4, 380, 0.08, 'square', 0.14, 0.03);
-    this.noise(0.08, 4200, 2.2, 'bandpass', 0.25);
+    this.play(big ? 'zapBig' : 'zapSmall');
   }
 
   public playChancla() {
-    if (!this.ready()) return;
-    // Iconic comedic rubber slap + sub boom
-    this.tone(920, 320, 0.08, 'sine', 0.22);
-    this.noise(0.14, 1500, 0.8, 'bandpass', 0.72, 0.035);
-    this.tone(190, 42, 0.24, 'sine', 0.75, 0.035);
-    this.tone(420, 120, 0.12, 'triangle', 0.38, 0.04);
+    this.play('chancla');
+  }
+
+  public playFrost() {
+    this.play('frost');
+  }
+
+  public playExplosion() {
+    this.play('explosion');
+  }
+
+  public playLaser() {
+    this.play('laser');
+  }
+
+  public playShrink() {
+    this.play('shrink');
+  }
+
+  public playSniper() {
+    this.play('sniper');
+  }
+
+  public playThunder() {
+    this.play('thunder');
+  }
+
+  public playPartyHorn() {
+    this.play('partyHorn');
+  }
+
+  public playTimeWarp() {
+    this.play('timeWarp');
+  }
+
+  public playRollingPin() {
+    this.play('rollingPin');
+  }
+
+  public playMagic() {
+    this.play('magic');
+  }
+
+  /** Weapon ran dry / trap is about to break. */
+  public playEmpty() {
+    this.play('empty');
   }
 
   public playArmorClink() {
-    if (!this.ready()) return;
-    this.tone(1150, 920, 0.07, 'square', 0.12);
+    this.play('clink');
   }
 
   public playCoin() {
-    if (!this.ready()) return;
     const now = performance.now();
     if (now - this.lastCoinAt > 650) this.coinStreak = 0;
     if (now - this.lastCoinAt < 48) return;
     this.lastCoinAt = now;
-    const note = PENTATONIC[this.coinStreak % PENTATONIC.length];
+    this.play('coin', COIN_STEPS[this.coinStreak % COIN_STEPS.length]);
     this.coinStreak++;
-    this.tone(note, note * 1.01, 0.11, 'sine', 0.22);
-    this.tone(note * 1.5, note * 1.5, 0.12, 'triangle', 0.12, 0.03);
   }
 
   public playPlace() {
-    if (!this.ready()) return;
-    this.tone(240, 520, 0.1, 'sine', 0.35);
-    this.tone(520, 680, 0.09, 'triangle', 0.22, 0.05);
+    this.play('place');
   }
 
   public playUpgrade() {
-    if (!this.ready()) return;
-    this.tone(523, 523, 0.09, 'triangle', 0.26, 0);
-    this.tone(659, 659, 0.09, 'triangle', 0.26, 0.06);
-    this.tone(784, 1046, 0.18, 'sine', 0.32, 0.12);
+    this.play('upgrade');
   }
 
   public playCashRegister() {
-    if (!this.ready()) return;
-    this.noise(0.05, 3200, 1.5, 'highpass', 0.2);
-    this.tone(1046.5, 1046.5, 0.12, 'sine', 0.28, 0.03);
-    this.tone(1568, 1568, 0.26, 'sine', 0.3, 0.09);
+    this.play('cash');
   }
 
   public playGlue() {
-    if (!this.ready()) return;
-    const now = performance.now();
-    if (now - this.lastGlueAt < 260) return;
-    this.lastGlueAt = now;
-    this.tone(180, 340, 0.09, 'sine', 0.16);
+    this.play('glue');
   }
 
   public playFan() {
-    if (!this.ready()) return;
-    const now = performance.now();
-    if (now - this.lastFanAt < 380) return;
-    this.lastFanAt = now;
-    this.noise(0.16, 650, 0.9, 'bandpass', 0.14);
+    this.play('fan');
+  }
+
+  public playTurret() {
+    this.play('turret');
+  }
+
+  public playFire() {
+    this.play('fire');
+  }
+
+  public playSupernova() {
+    this.play('supernova');
   }
 
   public playSlurp() {
-    if (!this.ready()) return;
-    this.tone(240, 820, 0.14, 'sine', 0.24);
-    this.tone(820, 1180, 0.06, 'triangle', 0.2, 0.12);
+    this.play('slurp');
   }
 
-  public playDecoyPop() {
-    if (!this.ready()) return;
-    this.tone(300, 90, 0.18, 'sine', 0.42);
-    this.noise(0.14, 1800, 1.0, 'bandpass', 0.35);
-    this.tone(480, 760, 0.12, 'triangle', 0.24, 0.04);
+  public playPop() {
+    this.play('pop');
+  }
+
+  public playTrapBreak() {
+    this.play('trapBreak');
+  }
+
+  public playTrapLand() {
+    this.play('trapLand');
   }
 
   public playDome() {
-    if (!this.ready()) return;
-    this.tone(660, 990, 0.25, 'sine', 0.3);
-    this.tone(1320, 1320, 0.38, 'sine', 0.22, 0.05);
-    this.tone(1980, 1760, 0.3, 'triangle', 0.12, 0.1);
+    this.play('dome');
   }
 
   public playBite() {
-    if (!this.ready()) return;
-    const now = performance.now();
-    if (now - this.lastBiteAt < 220) return;
-    this.lastBiteAt = now;
-    this.tone(520, 290, 0.09, 'triangle', 0.26);
-    this.noise(0.05, 1600, 1.5, 'bandpass', 0.18);
+    this.play('bite');
   }
 
   public playCakeKo() {
-    if (!this.ready()) return;
-    this.tone(392, 370, 0.18, 'sawtooth', 0.16, 0);
-    this.tone(349, 320, 0.2, 'sawtooth', 0.16, 0.16);
-    this.tone(293, 210, 0.4, 'sawtooth', 0.18, 0.34);
+    this.play('cakeKo');
   }
 
   public playBossHorn() {
-    if (!this.ready()) return;
-    this.tone(146.8, 138.6, 0.32, 'sawtooth', 0.26, 0);
-    this.tone(220, 207.6, 0.32, 'triangle', 0.22, 0);
-    this.tone(146.8, 110, 0.48, 'sawtooth', 0.3, 0.36);
-    this.tone(220, 165, 0.48, 'triangle', 0.24, 0.36);
+    this.play('bossHorn');
+  }
+
+  public playBossRage() {
+    this.play('bossRage');
+  }
+
+  public playSlam() {
+    this.play('slam');
+  }
+
+  public playGust() {
+    this.play('gust');
+  }
+
+  public playScreech() {
+    this.play('screech');
+  }
+
+  public playBlink() {
+    this.play('blink');
+  }
+
+  public playShieldUp() {
+    this.play('shieldUp');
+  }
+
+  public playShieldBreak() {
+    this.play('shieldBreak');
   }
 
   public playSugarRush() {
-    if (!this.ready()) return;
-    [523, 659, 784, 1046, 1318].forEach((f, i) => {
-      this.tone(f, f * 1.03, 0.14, 'triangle', 0.24, i * 0.045);
-    });
+    this.play('sugarRush');
   }
 
   public playWaveClear() {
-    if (!this.ready()) return;
-    [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => {
-      this.tone(f, f, 0.18, 'triangle', 0.25, i * 0.075);
-    });
+    this.play('waveClear');
   }
 
   public playVictory() {
-    if (!this.ready()) return;
-    const notes = [523.25, 659.25, 783.99, 659.25, 1046.5];
-    const times = [0, 0.1, 0.2, 0.32, 0.44];
-    notes.forEach((f, i) => {
-      this.tone(f, f, i === 4 ? 0.5 : 0.14, 'triangle', 0.3, times[i]);
-      this.tone(f * 0.5, f * 0.5, i === 4 ? 0.5 : 0.12, 'sine', 0.18, times[i]);
-    });
+    this.play('victory');
   }
 
-  /** Rising whoosh + shimmer used while the new-gear reveal charges up. */
+  /** Rising roll used while the new-gear reveal charges up. */
   public playRevealCharge() {
-    if (!this.ready()) return;
-    this.noise(1.3, 600, 1.2, 'bandpass', 0.16);
-    for (let i = 0; i < 9; i++) {
-      const f = 220 * Math.pow(1.19, i);
-      this.tone(f, f * 1.5, 0.22, 'sine', 0.12, i * 0.12);
-    }
+    this.play('revealCharge');
   }
 
   /** Big triumphant fanfare when the new weapon/trap bursts out. */
   public playRevealBoom() {
-    if (!this.ready()) return;
-    this.noise(0.5, 300, 0.8, 'lowpass', 0.4);
-    this.tone(110, 50, 0.5, 'sine', 0.45);
-    const chord = [523.25, 659.25, 783.99, 1046.5];
-    chord.forEach((f, i) => {
-      this.tone(f, f, 0.9, 'triangle', 0.22, 0.02 + i * 0.07);
-      this.tone(f * 2, f * 2, 0.6, 'sine', 0.08, 0.1 + i * 0.07);
-    });
-    const run = [1046.5, 1318.5, 1568, 2093];
-    run.forEach((f, i) => this.tone(f, f, 0.18, 'sine', 0.14, 0.55 + i * 0.08));
+    this.play('revealBoom');
   }
 
   public playDefeat() {
-    if (!this.ready()) return;
-    const notes = [392, 369.99, 349.23, 293.66];
-    notes.forEach((f, i) => {
-      this.tone(f, i === 3 ? f * 0.85 : f, i === 3 ? 0.55 : 0.2, 'triangle', 0.28, i * 0.19);
-    });
+    this.play('defeat');
   }
 
   public playUi() {
-    if (!this.ready()) return;
-    this.tone(580, 740, 0.055, 'sine', 0.18);
+    this.play('click');
   }
 
-  private startBgmLoop() {
-    if (this.bgmTimer !== null) return;
-    // Cheerful bouncy pizzicato bakery-chase groove (C major / A minor playful)
-    const bassPlay = [130.8, 196.0, 146.8, 196.0, 164.8, 196.0, 174.6, 196.0];
-    const melPlay = [523.2, 0, 659.2, 587.3, 784.0, 0, 659.2, 523.2, 587.3, 659.2, 698.5, 0, 659.2, 587.3, 523.2, 0];
-    const bassBoss = [110.0, 110.0, 130.8, 110.0, 146.8, 138.6, 130.8, 123.5];
-    const melBoss = [440, 0, 523.2, 493.8, 440, 587.3, 554.3, 0, 440, 523.2, 659.2, 0, 587.3, 523.2, 493.8, 0];
+  // ----- music -----
 
-    const tick = () => {
-      const interval = this.bgmMode === 'boss' ? 165 : this.bgmMode === 'play' ? 205 : 290;
-      if (this.ctx && this.musicGain && this.ctx.state === 'running' && !this.musicMuted && !this.hiddenMuted) {
-        const s = this.bgmStep;
-        if (s % 2 === 0) {
-          const bArr = this.bgmMode === 'boss' ? bassBoss : bassPlay;
-          const bf = bArr[(s / 2) % bArr.length];
-          this.tone(bf, bf * 0.98, 0.14, 'triangle', 0.45, 0, this.musicGain);
-        }
-        const mArr = this.bgmMode === 'boss' ? melBoss : melPlay;
-        const mf = mArr[s % mArr.length];
-        if (mf > 0 && (this.bgmMode !== 'calm' || s % 2 === 0)) {
-          this.tone(mf, mf, 0.11, 'sine', this.bgmMode === 'calm' ? 0.28 : 0.34, 0, this.musicGain);
-        }
-        this.bgmStep = (this.bgmStep + 1) % 16;
-      }
-      this.bgmTimer = window.setTimeout(tick, interval);
+  private fetchMusic(mode: BgmMode): Promise<ArrayBuffer | null> {
+    let p = this.musicFiles.get(mode);
+    if (!p) {
+      p = this.fetchFile(`${AUDIO_DIR}/music/${MUSIC[mode].file}.mp3`).catch(() => null);
+      this.musicFiles.set(mode, p);
+    }
+    return p;
+  }
+
+  /** Brings the music in line with the current mode, mute switches and tab visibility. */
+  private updateMusic() {
+    if (typeof window === 'undefined') return;
+    if (this.musicMuted) {
+      this.music?.stop();
+      this.music = null;
+      return;
+    }
+    // Muted players never download music; everybody else gets the next track ahead of time
+    void this.fetchMusic(this.bgmMode).then(() => {
+      if (!this.musicMuted) void this.fetchMusic(this.bgmMode === 'calm' ? 'play' : 'boss');
+    });
+    if (!this.ctx || this.ctx.state !== 'running' || this.hiddenMuted) return;
+    if (this.music?.mode === this.bgmMode || this.musicLoading === this.bgmMode) return;
+    void this.startMusic(this.bgmMode);
+  }
+
+  private async startMusic(mode: BgmMode) {
+    this.musicLoading = mode;
+    const data = await this.fetchMusic(mode);
+    let buffer: AudioBuffer | null = null;
+    try {
+      // Only the playing track stays decoded in memory (decoding consumes its input, hence the copy)
+      if (data) buffer = await this.decode(data.slice(0));
+    } catch {
+      buffer = null;
+    }
+    if (this.musicLoading !== mode) return; // a newer request took over
+    this.musicLoading = null;
+    if (this.musicMuted || this.bgmMode !== mode || !this.ctx || !this.musicGain) return this.updateMusic();
+    // The previous track keeps playing until the new one is ready, then they crossfade
+    this.music?.stop();
+    this.music = buffer ? this.musicFromBuffer(mode, buffer) : this.musicFromElement(mode);
+  }
+
+  private musicFromBuffer(mode: BgmMode, buffer: AudioBuffer): MusicVoice {
+    const ctx = this.ctx!;
+    const src = ctx.createBufferSource();
+    const fade = ctx.createGain();
+    src.buffer = buffer;
+    src.loop = true;
+    src.loopStart = LOOP_PAD;
+    src.loopEnd = LOOP_PAD + MUSIC[mode].len;
+    fade.gain.setValueAtTime(0, ctx.currentTime);
+    fade.gain.linearRampToValueAtTime(1, ctx.currentTime + FADE / 2);
+    src.connect(fade);
+    fade.connect(this.musicGain!);
+    src.start(0, LOOP_PAD);
+    src.onended = () => fade.disconnect();
+    return {
+      mode,
+      stop: () => {
+        const t = ctx.currentTime;
+        fade.gain.cancelScheduledValues(t);
+        fade.gain.setTargetAtTime(0, t, FADE / 4);
+        src.stop(t + FADE);
+      },
     };
-    this.bgmTimer = window.setTimeout(tick, 220);
+  }
+
+  private musicFromElement(mode: BgmMode): MusicVoice {
+    const el = new Audio(`${AUDIO_DIR}/music/${MUSIC[mode].file}.mp3`);
+    el.loop = true;
+    el.volume = MUSIC_LEVEL;
+    const sync = () => {
+      if (document.hidden) el.pause();
+      else el.play().catch(() => {});
+    };
+    document.addEventListener('visibilitychange', sync);
+    sync();
+    return {
+      mode,
+      stop: () => {
+        document.removeEventListener('visibilitychange', sync);
+        el.pause();
+      },
+    };
   }
 
   public dispose() {
-    if (this.bgmTimer !== null) {
-      window.clearTimeout(this.bgmTimer);
-      this.bgmTimer = null;
-    }
+    this.music?.stop();
+    this.music = null;
+    this.musicLoading = null;
     if (this.ctx) {
+      this.ctx.onstatechange = null;
       this.ctx.close().catch(() => {});
       this.ctx = null;
     }

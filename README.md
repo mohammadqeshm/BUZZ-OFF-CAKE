@@ -131,11 +131,20 @@ npm run build
 npm run preview
 ```
 
+## 🔊 Audio
+
+- Every sound is a real audio file in `public/audio/`, loaded locally through relative paths. Nothing is synthesised in code.
+- To swap a sound, replace its file and keep the name (`sfx/<name>.ogg` **and** `sfx-mp3/<name>.mp3`). Volume, pitch variation and rate limits live in the `SFX` table in `src/game/audio.ts`.
+- `sfx-mp3/` is only downloaded by browsers that cannot play OGG (iPhones before iOS 18.4).
+- Music files are gapless loops with 0.1 s of extra audio on both ends. When you replace one, update its `len` in the `MUSIC` table.
+- Sources and licences: [`public/audio/CREDITS.md`](public/audio/CREDITS.md).
+
 ## 📁 Project structure
 
 ```
 ├── index.html
 ├── public/                   # favicon, PWA icons, manifest, social-share image
+│   └── audio/                # Sound effects & music files (sfx/, sfx-mp3/, music/, CREDITS.md)
 ├── src/
 │   ├── main.tsx              # React entry (WebGL check + ErrorBoundary)
 │   ├── fonts.css             # Self-hosted @font-face rules
@@ -161,7 +170,7 @@ npm run preview
 │   │   ├── creaturesC.ts     # Unique boss/mini creatures, stages 26-30
 │   │   ├── treatsNew.ts / envNew.ts / texturesNew.ts  # Cakes, scenery & textures, stages 26-30
 │   │   ├── textures.ts       # Canvas-generated textures & cake faces
-│   │   ├── audio.ts          # Procedural sound effects & music
+│   │   ├── audio.ts          # Audio-file player (effects, music, mute, autoplay)
 │   │   └── platform.ts       # Save/load & platform hooks
 │   └── utils/cn.ts
 ```
@@ -179,7 +188,7 @@ The level-select screen, star counter, "Next stage" flow and Endless unlock (aft
 
 ## 🌐 Publishing notes
 
-- `dist/index.html` is a single self-contained file. The files in `dist/` next to it (`manifest.webmanifest`, icons, `og-image.png`) enable PWA install and a proper favicon when the whole folder is uploaded.
+- `dist/index.html` contains all code, styles and fonts. The files next to it matter too, so upload the **whole** `dist/` folder: `audio/` holds every sound effect and music track, and `manifest.webmanifest`, the icons and `og-image.png` enable PWA install and a proper favicon.
 - Once you know the final domain, make the `og:image` / `twitter:image` URLs in `index.html` absolute (e.g. `https://your-domain/og-image.png`) and add an `og:url` – social networks require absolute image URLs.
 
 ## 💾 Save data
