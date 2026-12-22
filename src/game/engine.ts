@@ -92,6 +92,7 @@ interface TrapEntity {
   maxDur: number;
   barGroup?: THREE.Group;
   barFill?: THREE.Mesh;
+  warned?: boolean;
   visual: TrapVisual;
 }
 
@@ -147,6 +148,7 @@ interface BugEntity {
   poisonT?: number;
   poisonDps?: number;
   poisonFire?: boolean;
+  poisonSpread?: boolean;
 }
 
 interface SpawnTask {
@@ -714,6 +716,18 @@ export class BuzzOffEngine {
       if (b.hp > 0 && Math.random() < dt * 6) {
         this.spawnParticle(b.x, 0.5 + b.y * 0.5, b.z, 0, 0.7, 0, 0, 0.5, 0.18, 0.4, b.poisonFire ? '#FB923C' : '#A3E635', true);
       }
+      // Contagious poison (Poison Cake): sick bugs infect their neighbours
+      if (b.hp > 0 && b.poisonSpread && Math.random() < dt * 2.2) {
+        for (const o of this.bugsNear(b.x, b.z, 1.3)) {
+          if (o === b || (o.poisonT || 0) > 0.5) continue;
+          o.poisonT = Math.max(o.poisonT || 0, Math.min(4, b.poisonT || 0));
+          o.poisonDps = Math.max(o.poisonDps || 0, (b.poisonDps || 4) * 0.7);
+          o.poisonFire = false;
+          o.poisonSpread = true;
+          this.spawnBurst(o.x, 0.6, o.z, '#A3E635', 4, 1.6);
+          break;
+        }
+      }
     }
 
     // Emergency "scrap swatter": if every weapon is spent AND the player is broke, never soft-lock.
@@ -806,11 +820,69 @@ export class BuzzOffEngine {
     if (cost <= 0 || this.coins < cost) return;
     this.coins -= cost;
     tr.dur = tr.maxDur;
+    tr.warned = false;
     tr.popScale = 1.25;
     sound.playUpgrade();
     this.spawnBurst(tr.x, 0.7, tr.z, '#4ADE80', 10, 2.6);
     this.spawnCallout('REPAIRED!', tr.x, 1.5, tr.z, '#4ADE80', 1.1);
     this.emitHud();
+  }
+
+  /** Total coins needed to bring every damaged (non-lure-eaten) trap back to full durability. */
+  private repairAllCost(): { cost: number; count: number } {
+    let cost = 0;
+    let count = 0;
+    for (const tr of this.traps) {
+      const c = this.trapRepairCost(tr);
+      if (c > 0) {
+        cost += c;
+        count++;
+      }
+    }
+    return { cost, count };
+  }
+
+  public repairAllTraps() {
+    if (this.phase !== 'playing') return;
+    const { cost, count } = this.repairAllCost();
+    if (count === 0) return;
+    if (this.coins < cost) {
+      this.spawnCallout('NEED COINS!', 0, 1.6, 1.4, '#EF4444', 1, true);
+      return;
+    }
+    this.coins -= cost;
+    for (const tr of this.traps) {
+      if (this.trapRepairCost(tr) <= 0) continue;
+      tr.dur = tr.maxDur;
+      tr.warned = false;
+      tr.popScale = 1.25;
+      this.spawnBurst(tr.x, 0.7, tr.z, '#4ADE80', 8, 2.4);
+    }
+    sound.playUpgrade();
+    this.spawnCallout(`ALL TRAPS REPAIRED! -${cost}c`, 0, 1.8, 1.2, '#4ADE80', 1.2, true);
+    this.emitHud();
+  }
+
+  /** Pulses the gauge and shouts a warning when a trap is about to fall apart. */
+  private checkTrapWarning(tr: TrapEntity) {
+    const f = tr.dur / tr.maxDur;
+    if (f > 0.25) {
+      tr.warned = false;
+      if (tr.barGroup) tr.barGroup.scale.setScalar(1);
+      return;
+    }
+    if (tr.barGroup) {
+      const p = 1.15 + Math.sin(this.elapsed * 14) * 0.22;
+      tr.barGroup.scale.setScalar(p);
+    }
+    if (!tr.warned && tr.kind !== 'mine') {
+      tr.warned = true;
+      this.spawnCallout(this.isLure(tr.kind) ? 'ALMOST GONE!' : 'NEEDS REPAIR!', tr.x, 1.9, tr.z, '#F87171', 1.05, true);
+      sound.playArmorClink();
+    } else if (!tr.warned) {
+      tr.warned = true;
+      this.spawnCallout('LAST BLAST!', tr.x, 1.9, tr.z, '#F87171', 1.05, true);
+    }
   }
 
   private attachDurBar(tr: TrapEntity) {
@@ -913,6 +985,7 @@ export class BuzzOffEngine {
           b.poisonT = Math.max(b.poisonT || 0, 1.2);
           b.poisonFire = false;
           b.poisonDps = Math.max(b.poisonDps || 0, 5 * tierMult * metaMult);
+          b.poisonSpread = true;
         }
         if (tr.auxTimer > 0.6) {
           tr.auxTimer = 0;
@@ -971,6 +1044,7 @@ export class BuzzOffEngine {
           b.slowTimer = Math.max(b.slowTimer, 0.4);
           b.slowFactor = Math.min(b.slowFactor, b.isBoss ? 0.5 : b.flying ? 0.35 : 0.2);
           b.glueTimer = Math.max(b.glueTimer, 0.4);
+          b.vulnTimer = Math.max(b.vulnTimer ?? 0, 1.4); // syrup-soaked: +50% damage from everything
           this.damageBug(b, dps * dt, false, 'trap', tr.x, tr.z, 0);
           this.wearTrap(tr, 3.2 * dt);
         }
@@ -997,6 +1071,23 @@ export class BuzzOffEngine {
           this.damageBug(b, dps * dt, true, 'trap', tr.x, tr.z, 0);
           this.wearTrap(tr, 4 * dt);
         }
+        // FLARE: a huge fire eruption every few seconds
+        if (tr.cooldown <= 0) {
+          const victims = this.bugsNear(tr.x, tr.z, range * 1.15);
+          if (victims.length > 0) {
+            tr.cooldown = Math.max(1.6, 3.4 - (tr.tier - 1) * 0.5);
+            this.spawnRing(tr.x, tr.z, '#F97316', 0.3, range * 1.3, 0.4);
+            this.spawnRing(tr.x, tr.z, '#FDE047', 0.2, range * 0.9, 0.3);
+            this.spawnBurst(tr.x, 0.8, tr.z, '#FDBA74', 20, 5.2);
+            this.spawnCallout('FLARE!', tr.x, 1.7, tr.z, '#FDBA74', 1.2, true);
+            sound.playChancla();
+            for (const b of victims) {
+              b.stunTimer = Math.max(b.stunTimer, b.isBoss ? 0.15 : 0.5);
+              this.damageBug(b, dps * 2.4, true, 'trap', tr.x, tr.z, 2.6);
+            }
+            this.wearTrap(tr, 4);
+          }
+        }
         break;
       }
       case 'toxic': {
@@ -1017,7 +1108,9 @@ export class BuzzOffEngine {
           b.poisonT = Math.max(b.poisonT || 0, 3);
           b.poisonFire = false;
           b.poisonDps = Math.max(b.poisonDps || 0, dps * 0.6);
-          this.damageBug(b, dps * dt, true, 'trap', tr.x, tr.z, 0);
+          // Boss killer: eats a % of the victim's max HP every second
+          const pct = (b.isBoss ? 0.007 : 0.014) * tierMult;
+          this.damageBug(b, dps * dt + b.maxHp * pct * dt, true, 'trap', tr.x, tr.z, 0);
           this.wearTrap(tr, 3.2 * dt);
         }
         break;
@@ -1041,6 +1134,24 @@ export class BuzzOffEngine {
         if (tr.auxTimer > 0.5) {
           tr.auxTimer = 0;
           this.spawnRing(tr.x, tr.z, '#C084FC', range * 0.9, 0.4, 0.5);
+        }
+        // SUPERNOVA: once the pile is dense enough the vortex collapses in a huge blast
+        if (tr.cooldown <= 0) {
+          const pile = this.bugsNear(tr.x, tr.z, range);
+          if (pile.length >= 2 || pile.some((p) => p.isBoss)) {
+            tr.cooldown = Math.max(2.4, 5.0 - (tr.tier - 1) * 0.7);
+            this.spawnRing(tr.x, tr.z, '#E879F9', 0.3, range * 1.3, 0.5);
+            this.spawnRing(tr.x, tr.z, '#FFFFFF', 0.2, range * 0.8, 0.35);
+            this.spawnBurst(tr.x, 0.8, tr.z, '#E9D5FF', 24, 6);
+            this.spawnCallout('SUPERNOVA!', tr.x, 1.8, tr.z, '#E9D5FF', 1.3, true);
+            this.shakeAmp = Math.max(this.shakeAmp, 0.28);
+            sound.playChancla();
+            for (const b of pile) {
+              b.stunTimer = Math.max(b.stunTimer, b.isBoss ? 0.3 : 0.9);
+              this.damageBug(b, dps * 4.2, true, 'trap', tr.x, tr.z, 3.2);
+            }
+            this.wearTrap(tr, 6);
+          }
         }
         break;
       }
@@ -2788,14 +2899,21 @@ export class BuzzOffEngine {
       } else {
         this.updateNewTrap(tr, dt, range, tierMult, metaMult);
       }
+      // Nothing lasts forever: every trap ages while a wave is running (mines only wear per blast)
+      if (!this.inPrep && tr.kind !== 'mine') this.wearTrap(tr, (this.isLure(tr.kind) ? 0.7 : 0.9) * dt);
+      this.checkTrapWarning(tr);
       this.updateDurBar(tr);
     }
 
-    // Spent traps fall apart and free their pad (lure traps are handled when they get eaten)
+    // Spent traps fall apart and free their pad (lure traps pop when they are used up too)
     for (const tr of [...this.traps]) {
-      if (tr.dur <= 0 && !this.isLure(tr.kind)) {
-        const mine = tr.kind === 'mine';
-        this.breakTrap(tr, mine ? 'SPENT!' : 'WORN OUT!', TRAPS[tr.kind].color);
+      if (tr.dur <= 0 && this.traps.includes(tr)) {
+        if (this.isLure(tr.kind)) {
+          this.lureFinished(tr);
+        } else {
+          const mine = tr.kind === 'mine';
+          this.breakTrap(tr, mine ? 'SPENT!' : 'WORN OUT!', TRAPS[tr.kind].color);
+        }
       }
     }
   }
@@ -2990,6 +3108,7 @@ export class BuzzOffEngine {
               // Every nibble poisons the biter!
               b.poisonT = Math.max(b.poisonT || 0, 5 + lure.tier);
               b.poisonFire = false;
+              b.poisonSpread = true;
               b.poisonDps = Math.max(b.poisonDps || 0, 14 * (1 + (lure.tier - 1) * 0.5) * (1 + ((this.save.trapLvls.poisoncake || 1) - 1) * 0.15));
             }
             if (lure.dur <= 0) this.lureFinished(lure);
@@ -3708,6 +3827,19 @@ export class BuzzOffEngine {
       refill[id] = this.weaponRefillCost(id);
     }
 
+    const placedTraps: HudSnapshot['placedTraps'] = {};
+    for (const tr of this.traps) {
+      const pct = Math.max(0, Math.round((tr.dur / tr.maxDur) * 100));
+      const cur = placedTraps[tr.kind];
+      if (cur) {
+        cur.n++;
+        cur.minPct = Math.min(cur.minPct, pct);
+      } else {
+        placedTraps[tr.kind] = { n: 1, minPct: pct };
+      }
+    }
+    const repairAll = this.repairAllCost();
+
     this.cb.onHud({
       phase: this.phase,
       levelId: this.level.id,
@@ -3753,6 +3885,9 @@ export class BuzzOffEngine {
       hint,
       banner: this.banner,
       trapCounts: this.traps.length,
+      placedTraps,
+      repairAllCost: repairAll.cost,
+      repairAllCount: repairAll.count,
       padCount: this.pads.length,
       bugsRemaining: this.bugs.filter((b) => b.kind !== 'golden').length + this.spawnQueue.filter((q) => q.kind !== 'golden').length,
       timeLeft: this.timeLeft,

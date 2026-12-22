@@ -289,6 +289,30 @@ export class SoundEngine {
     });
   }
 
+  /** Rising whoosh + shimmer used while the new-gear reveal charges up. */
+  public playRevealCharge() {
+    if (!this.ready()) return;
+    this.noise(1.3, 600, 1.2, 'bandpass', 0.16);
+    for (let i = 0; i < 9; i++) {
+      const f = 220 * Math.pow(1.19, i);
+      this.tone(f, f * 1.5, 0.22, 'sine', 0.12, i * 0.12);
+    }
+  }
+
+  /** Big triumphant fanfare when the new weapon/trap bursts out. */
+  public playRevealBoom() {
+    if (!this.ready()) return;
+    this.noise(0.5, 300, 0.8, 'lowpass', 0.4);
+    this.tone(110, 50, 0.5, 'sine', 0.45);
+    const chord = [523.25, 659.25, 783.99, 1046.5];
+    chord.forEach((f, i) => {
+      this.tone(f, f, 0.9, 'triangle', 0.22, 0.02 + i * 0.07);
+      this.tone(f * 2, f * 2, 0.6, 'sine', 0.08, 0.1 + i * 0.07);
+    });
+    const run = [1046.5, 1318.5, 1568, 2093];
+    run.forEach((f, i) => this.tone(f, f, 0.18, 'sine', 0.14, 0.55 + i * 0.08));
+  }
+
   public playDefeat() {
     if (!this.ready()) return;
     const notes = [392, 369.99, 349.23, 293.66];

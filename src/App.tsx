@@ -24,6 +24,7 @@ import {
   TitleOverlay,
 } from './components/Overlays';
 import { CoinIcon, MoodFaceIcon, ToolIcon } from './components/ToolIcons';
+import { UnlockCinematic } from './components/UnlockCinematic';
 import { sound } from './game/audio';
 import {
   DOME_GADGET,
@@ -64,6 +65,8 @@ export function App() {
   const [hud, setHud] = useState<HudSnapshot | null>(null);
   const [result, setResult] = useState<LevelResult | null>(null);
   const [modal, setModal] = useState<'none' | 'levels' | 'shop'>('none');
+  const [dockTab, setDockTab] = useState<'weapons' | 'traps'>('weapons');
+  const [showUnlock, setShowUnlock] = useState(false);
   const dockRef = useRef<HTMLDivElement | null>(null);
   const [dockScroll, setDockScroll] = useState({ left: false, right: false });
 
@@ -81,13 +84,6 @@ export function App() {
     el.scrollBy({ left: dir * Math.max(160, el.clientWidth * 0.7), behavior: 'smooth' });
   };
 
-  const jumpToSection = (id: string) => {
-    const el = dockRef.current;
-    const target = el?.querySelector<HTMLElement>(`[data-section="${id}"]`);
-    if (!el || !target) return;
-    el.scrollTo({ left: Math.max(0, target.offsetLeft - 8), behavior: 'smooth' });
-  };
-
   const commitSave = useCallback((next: SaveData) => {
     setSave(next);
     platformBridge.writeSave(next);
@@ -103,6 +99,7 @@ export function App() {
       onResult: (res, updatedSave) => {
         setResult(res);
         setSave(updatedSave);
+        setShowUnlock(!!res.victory && !!res.newlyUnlocked);
       },
       onSave: (s) => setSave(s),
     });
@@ -181,12 +178,14 @@ export function App() {
 
   const startLevel = (id: number) => {
     setResult(null);
+    setShowUnlock(false);
     setModal('none');
     engineRef.current?.startLevel(id);
   };
 
   const goHome = () => {
     setResult(null);
+    setShowUnlock(false);
     setModal('none');
     engineRef.current?.loadTitleScene();
   };
@@ -199,6 +198,7 @@ export function App() {
   const toolCount = unlockedWeapons.length + unlockedTraps.length + (hasDome ? 1 : 0);
 
   useEffect(() => {
+    if (dockRef.current) dockRef.current.scrollLeft = 0;
     updateDockScroll();
     const t = window.setTimeout(updateDockScroll, 120);
     window.addEventListener('resize', updateDockScroll);
@@ -206,7 +206,25 @@ export function App() {
       window.clearTimeout(t);
       window.removeEventListener('resize', updateDockScroll);
     };
-  }, [toolCount, isPlaying, updateDockScroll]);
+  }, [toolCount, isPlaying, dockTab, updateDockScroll]);
+
+  // Keep the dock tab in sync with what the player is actually doing (hotkeys, picking a trap, ...)
+  const buildingTrap = hud?.selectedTrapToBuild ?? null;
+  const activeWeaponId = hud?.activeWeapon ?? null;
+  useEffect(() => {
+    if (buildingTrap) setDockTab('traps');
+  }, [buildingTrap]);
+  useEffect(() => {
+    if (activeWeaponId) setDockTab('weapons');
+  }, [activeWeaponId]);
+
+  const openTab = (tab: 'weapons' | 'traps') => {
+    sound.unlock();
+    sound.playUi();
+    setDockTab(tab);
+    // leaving the trap tab drops build mode so taps swat bugs again
+    if (tab === 'weapons' && hud?.selectedTrapToBuild) engineRef.current?.selectWeapon(hud.activeWeapon);
+  };
 
   const renderWeaponBtn = (id: WeaponId, idx: number) => {
     if (!hud) return null;
@@ -307,13 +325,15 @@ export function App() {
     const t = TRAPS[id];
     const selected = hud.selectedTrapToBuild === id;
     const canAfford = hud.coins >= t.cost;
+    const placed = hud.placedTraps[id];
+    const low = placed ? placed.minPct <= 25 : false;
     return (
       <button
         key={id}
         disabled={!canAfford && !selected}
         onClick={() => engineRef.current?.selectTrapToBuild(id)}
-        title={`${t.name} — ${t.cost} coins${TRAP_HOTKEYS[id] ? ` (${TRAP_HOTKEYS[id]})` : ''}`}
-        className={`relative shrink-0 flex flex-col items-center justify-center rounded-2xl border-[2.5px] border-[#2B1810] w-[50px] h-[56px] sm:w-[62px] sm:h-[64px] transition-transform ${
+        title={`${t.name} — ${t.cost} coins${TRAP_HOTKEYS[id] ? ` (${TRAP_HOTKEYS[id]})` : ''}\n${t.tag}`}
+        className={`relative shrink-0 flex flex-col items-center justify-center rounded-2xl border-[2.5px] border-[#2B1810] w-[54px] h-[60px] sm:w-[64px] sm:h-[68px] transition-transform ${
           selected
             ? 'bg-[#4ADE80] -translate-y-1 shadow-[0_4px_0_#2B1810] ring-2 ring-[#15803D] cursor-pointer'
             : canAfford
@@ -326,11 +346,32 @@ export function App() {
             {TRAP_HOTKEYS[id]}
           </span>
         )}
+        {placed && (
+          <span
+            className={`absolute -top-1.5 -right-1.5 z-20 min-w-[18px] h-[18px] px-1 rounded-full border-2 border-[#2B1810] text-[10px] font-black leading-[14px] text-center ${
+              low ? 'bg-[#EF4444] text-white animate-pulse' : 'bg-[#FDE047] text-[#2B1810]'
+            }`}
+            title={`${placed.n} placed • weakest at ${placed.minPct}% durability`}
+          >
+            {placed.n}
+          </span>
+        )}
         <ToolIcon id={id} className="w-7 h-7 sm:w-8 sm:h-8" />
         <span className="inline-flex items-center gap-0.5 font-display text-[10px] sm:text-[11px] font-bold leading-none mt-0.5">
           <CoinIcon className="w-3 h-3" />
           {t.cost}
         </span>
+        {placed && (
+          <div className="absolute bottom-0 inset-x-0 h-[5px] bg-[#2B1810]/25 border-t border-[#2B1810]/60 rounded-b-xl overflow-hidden">
+            <div
+              className="h-full transition-[width] duration-150"
+              style={{
+                width: `${placed.minPct}%`,
+                backgroundColor: placed.minPct > 55 ? '#22C55E' : placed.minPct > 25 ? '#F59E0B' : '#EF4444',
+              }}
+            />
+          </div>
+        )}
       </button>
     );
   };
@@ -680,7 +721,7 @@ export function App() {
             </div>
           )}
 
-          {/* Bottom Dock: Weapons + Traps + Dome */}
+          {/* Bottom Dock: two separate tabs — WEAPONS and TRAPS (+ Dome gadget) */}
           <div className="pointer-events-none fixed bottom-0 inset-x-0 z-20 safe-bottom px-2 sm:px-4 pb-2 flex flex-col items-center gap-1.5">
             {/* Subtle 1-line contextual hint */}
             {hud.hint && (
@@ -689,26 +730,42 @@ export function App() {
               </div>
             )}
 
-            {/* Quick-jump chips (scroll the tool belt to a section) */}
-            {unlockedWeapons.length + unlockedTraps.length > 7 && (
-              <div className="pointer-events-auto flex items-center gap-1.5">
-                {[
-                  ['tools', `WEAPONS (${unlockedWeapons.length})`, '#FFD166'],
-                  ['traps', `TRAPS (${unlockedTraps.length})`, '#4ADE80'],
-                ].map(([id, label, color]) => (
+            {/* Tabs */}
+            <div className="pointer-events-auto flex items-end gap-1.5 -mb-1.5 relative z-10">
+              {(
+                [
+                  ['weapons', 'WEAPONS', unlockedWeapons.length, '#FFD166'],
+                  ['traps', 'TRAPS', unlockedTraps.length, '#4ADE80'],
+                ] as const
+              ).map(([id, label, count, color]) => {
+                const on = dockTab === id;
+                return (
                   <button
                     key={id}
-                    onClick={() => jumpToSection(id)}
-                    className="sticker-btn-sm rounded-full px-3 py-0.5 font-display text-[11px] sm:text-xs font-bold text-[#2B1810]"
-                    style={{ backgroundColor: color }}
+                    onClick={() => openTab(id)}
+                    className={`relative flex items-center gap-1.5 rounded-t-2xl border-[2.5px] border-b-0 border-[#2B1810] px-4 sm:px-6 pt-1 pb-1.5 font-display text-xs sm:text-sm font-bold text-[#2B1810] cursor-pointer transition-all ${
+                      on ? 'translate-y-[2px]' : 'opacity-70 hover:opacity-100 scale-95 origin-bottom'
+                    }`}
+                    style={{ backgroundColor: on ? color : '#EDE3D2' }}
                   >
+                    {id === 'weapons' ? (
+                      <ToolIcon id="swatter" className="w-4 h-4" />
+                    ) : (
+                      <ToolIcon id="glue" className="w-4 h-4" />
+                    )}
                     {label}
+                    <span className="rounded-full bg-[#2B1810] text-[#FFF9EE] text-[10px] leading-none px-1.5 py-[3px]">
+                      {count}
+                    </span>
+                    {id === 'traps' && hud.repairAllCount > 0 && (
+                      <span className="absolute -top-1.5 -right-1 w-3.5 h-3.5 rounded-full bg-[#EF4444] border-2 border-[#2B1810] animate-pulse" />
+                    )}
                   </button>
-                ))}
-              </div>
-            )}
+                );
+              })}
+            </div>
 
-            {/* Scrollable tool belt: every cleared stage adds a new tool */}
+            {/* Tool belt for the selected tab only */}
             <div className="pointer-events-auto max-w-[97vw] sticker-pill rounded-3xl pl-1 pr-1 pt-3 pb-2.5 flex items-center gap-1">
               <button
                 aria-label="Scroll tools left"
@@ -726,17 +783,33 @@ export function App() {
                   const el = dockRef.current;
                   if (el && Math.abs(e.deltaY) > Math.abs(e.deltaX)) el.scrollLeft += e.deltaY;
                 }}
-                className="relative min-w-0 overflow-x-auto no-scrollbar flex items-center gap-1.5 sm:gap-2 pt-1 pb-0.5 px-0.5"
+                className="relative min-w-0 overflow-x-auto no-scrollbar flex items-center gap-1.5 sm:gap-2 pt-1.5 pb-0.5 px-1"
                 style={{ touchAction: 'pan-x', WebkitOverflowScrolling: 'touch', overscrollBehaviorX: 'contain' }}
               >
-                <div data-section="tools" className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-                  {unlockedWeapons.map(renderWeaponBtn)}
-                  {renderDomeBtn()}
-                </div>
-                <div className="w-[2.5px] h-9 sm:h-10 rounded-full bg-[#2B1810]/25 mx-0.5 shrink-0" />
-                <div data-section="traps" className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-                  {unlockedTraps.map(renderTrapBtn)}
-                </div>
+                {dockTab === 'weapons' ? (
+                  <div key="weapons" className="flex items-center gap-1.5 sm:gap-2 shrink-0 animate-pop-in">
+                    {unlockedWeapons.map(renderWeaponBtn)}
+                  </div>
+                ) : (
+                  <div key="traps" className="flex items-center gap-1.5 sm:gap-2 shrink-0 animate-pop-in">
+                    {hud.repairAllCount > 0 && (
+                      <button
+                        disabled={hud.coins < hud.repairAllCost}
+                        onClick={() => engineRef.current?.repairAllTraps()}
+                        title="Repair every damaged trap"
+                        className="sticker-btn-sm shrink-0 flex flex-col items-center justify-center rounded-2xl bg-[#BAE6FD] w-[54px] h-[60px] sm:w-[64px] sm:h-[68px] font-display text-[#0C4A6E]"
+                      >
+                        <Wrench className="w-5 h-5" />
+                        <span className="text-[9px] font-bold leading-none mt-0.5">FIX ALL</span>
+                        <span className="inline-flex items-center gap-0.5 text-[10px] font-bold leading-none mt-0.5">
+                          <CoinIcon className="w-2.5 h-2.5" />
+                          {hud.repairAllCost}
+                        </span>
+                      </button>
+                    )}
+                    {unlockedTraps.map(renderTrapBtn)}
+                  </div>
+                )}
               </div>
               <button
                 aria-label="Scroll tools right"
@@ -747,6 +820,13 @@ export function App() {
               >
                 <ChevronRight className="w-5 h-5 stroke-[3]" />
               </button>
+              {/* The Glass Dome is an instant ability, not a weapon or a trap */}
+              {hasDome && (
+                <>
+                  <div className="w-[2.5px] h-9 sm:h-10 rounded-full bg-[#2B1810]/25 mx-0.5 shrink-0" />
+                  <div className="shrink-0 pr-0.5">{renderDomeBtn()}</div>
+                </>
+              )}
             </div>
           </div>
         </>
@@ -772,7 +852,7 @@ export function App() {
       )}
 
       {/* VICTORY / DEFEAT MODAL */}
-      {result && (hud?.phase === 'victory' || hud?.phase === 'defeat') && modal === 'none' && (
+      {result && (hud?.phase === 'victory' || hud?.phase === 'defeat') && modal === 'none' && !showUnlock && (
         <ResultModal
           result={result}
           save={save}
@@ -783,6 +863,19 @@ export function App() {
             setModal('shop');
           }}
           onHome={goHome}
+        />
+      )}
+
+      {/* CINEMATIC REVEAL of the brand-new weapon / trap earned by clearing the stage */}
+      {showUnlock && result?.newlyUnlocked && (
+        <UnlockCinematic
+          tool={result.newlyUnlocked}
+          stageCleared={result.levelId}
+          onDone={() => {
+            const t = result.newlyUnlocked;
+            if (t && t in TRAPS) setDockTab('traps');
+            setShowUnlock(false);
+          }}
         />
       )}
 

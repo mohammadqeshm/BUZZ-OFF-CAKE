@@ -463,6 +463,9 @@ export interface HudSnapshot {
   hint: string | null;
   banner: BannerNotice | null;
   trapCounts: number;
+  placedTraps: Partial<Record<TrapId, { n: number; minPct: number }>>; // placed traps per kind + weakest durability %
+  repairAllCost: number;
+  repairAllCount: number;
   padCount: number;
   bugsRemaining: number;
   timeLeft: number; // seconds left on the party clock (0 for endless)
