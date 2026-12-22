@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { sound } from './audio';
+import { BOSS_KITS, BossKit, BossMoveId, BossMoveSpec } from './bossKits';
 import {
   BUGS,
   cakeDecayRate,
@@ -64,6 +65,7 @@ interface TreatEntity {
   tearTimer: number;
   visual: TreatVisual;
   badgeEl: HTMLDivElement;
+  webbed?: WebHazard;
 }
 
 interface PadEntity {
@@ -92,6 +94,12 @@ interface TrapEntity {
   maxDur: number;
   barGroup?: THREE.Group;
   barFill?: THREE.Mesh;
+  barLast?: number;
+  // Boss interference: jammed traps stop working, flung traps are mid-air
+  jam?: number;
+  jamColor?: string;
+  jamMesh?: THREE.Mesh;
+  fly?: { t: number; dur: number; sx: number; sz: number; ex: number; ez: number };
   warned?: boolean;
   visual: TrapVisual;
 }
@@ -149,7 +157,119 @@ interface BugEntity {
   poisonDps?: number;
   poisonFire?: boolean;
   poisonSpread?: boolean;
+  rt?: BossRt;
 }
+
+// ---- Boss kit runtime ----
+interface BossAct {
+  spec: BossMoveSpec;
+  phase: 'wind' | 'go' | 'rec';
+  t: number;
+  wind: number;
+  rec: number;
+  dirX: number;
+  dirZ: number;
+  len: number;
+  speed: number;
+  sx: number;
+  sz: number;
+  ex: number;
+  ez: number;
+  trapId: number | null;
+  hit: Set<number>;
+  tele: THREE.Mesh[];
+  tick: number;
+}
+
+interface BossRt {
+  kit: BossKit;
+  cd: number;
+  bag: number[];
+  act: BossAct | null;
+  enraged: boolean;
+  shieldHp: number;
+  shieldMax: number;
+  shieldT: number;
+  shieldMesh: THREE.Mesh | null;
+  under: boolean;
+}
+
+interface BossShot {
+  kind: 'spit' | 'bomb' | 'web';
+  mesh: THREE.Mesh;
+  marker: THREE.Mesh | null;
+  sx: number;
+  sz: number;
+  tx: number;
+  tz: number;
+  x: number;
+  z: number;
+  t: number;
+  dur: number;
+  arc: number;
+  dmg: number;
+  color: string;
+  treatId: number | null;
+  trapId: number | null;
+  size: number;
+}
+
+interface WebHazard {
+  treat: TreatEntity;
+  hp: number;
+  maxHp: number;
+  t: number;
+  hitCd: number;
+  group: THREE.Group;
+  color: string;
+}
+
+interface CloudHazard {
+  x: number;
+  z: number;
+  r: number;
+  t: number;
+  max: number;
+  hitCd: number;
+  group: THREE.Group;
+  color: string;
+}
+
+/** wind-up (telegraph) and recovery time of every boss move, in seconds */
+const MOVE_WIND: Record<BossMoveId, number> = {
+  charge: 1.15,
+  slam: 0.95,
+  leap: 0.75,
+  gust: 0.85,
+  screech: 0.85,
+  web: 0.7,
+  snatch: 0.9,
+  cloud: 0.7,
+  spit: 0.65,
+  lob: 0.7,
+  summon: 0.85,
+  shield: 0.6,
+  burrow: 0.65,
+  blink: 0.8,
+  rally: 0.65,
+};
+const MOVE_REC: Record<BossMoveId, number> = {
+  charge: 0,
+  slam: 0.7,
+  leap: 0,
+  gust: 0.5,
+  screech: 0.6,
+  web: 0.6,
+  snatch: 0.5,
+  cloud: 0.5,
+  spit: 0.6,
+  lob: 0.6,
+  summon: 0.5,
+  shield: 0.4,
+  burrow: 0,
+  blink: 0.35,
+  rally: 0.4,
+};
 
 interface SpawnTask {
   time: number;
@@ -314,6 +434,13 @@ export class BuzzOffEngine {
   // Temporary table-wide effects (Chrono Clock / Party Horn) and delayed actions
   private delayed: { t: number; fn: () => void }[] = [];
   private fx = { timeSlow: 0, fear: 0 };
+
+  // Boss hazards
+  private shots: BossShot[] = [];
+  private webs: WebHazard[] = [];
+  private clouds: CloudHazard[] = [];
+  private wind: { t: number; max: number; dx: number; dz: number; color: string } | null = null;
+  private deafT = 0;
 
   private pointerDown = false;
   private pointerIsTouch = false;
@@ -886,28 +1013,42 @@ export class BuzzOffEngine {
   }
 
   private attachDurBar(tr: TrapEntity) {
-    const w = 0.95;
+    // Floating gauge above the trap. Every layer is transparent + depth-test free and uses an
+    // increasing renderOrder, so the coloured fill is ALWAYS painted on top of the dark frame
+    // (before, the opaque fill was painted first and the translucent frame covered it = "black bar").
+    const w = 1.0 + (tr.tier - 1) * 0.12;
+    const mk = (color: string, opacity: number, order: number, bw: number, bh: number, z: number) => {
+      const mat = new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthTest: false, depthWrite: false });
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(bw, bh), mat);
+      m.renderOrder = order;
+      m.position.z = z;
+      return m;
+    };
     const g = new THREE.Group();
-    const bgMat = new THREE.MeshBasicMaterial({ color: '#1A0E09', transparent: true, opacity: 0.82, depthTest: false });
-    const bg = new THREE.Mesh(new THREE.PlaneGeometry(w + 0.1, 0.2), bgMat);
-    bg.renderOrder = 20;
-    const fillMat = new THREE.MeshBasicMaterial({ color: '#4ADE80', depthTest: false });
-    const fill = new THREE.Mesh(new THREE.PlaneGeometry(w, 0.12), fillMat);
-    fill.position.z = 0.01;
-    fill.renderOrder = 21;
-    g.add(bg, fill);
-    g.position.set(0, 1.85, 0.2);
+    const frame = mk('#FFF7E6', 0.95, 30, w + 0.14, 0.26, 0);
+    const bg = mk('#2B1810', 1, 31, w + 0.06, 0.19, 0.004);
+    const fill = mk('#4ADE80', 1, 32, w, 0.13, 0.008);
+    // Pre-multiplied gauge: pivot at the left edge so scaling only needs scale.x
+    fill.geometry.translate(w / 2, 0, 0);
+    fill.position.x = -w / 2;
+    g.add(frame, bg, fill);
+    g.position.set(0, 2.05 + (tr.tier - 1) * 0.12, 0.2);
     g.rotation.x = -0.75;
+    g.userData.w = w;
     tr.visual.root.add(g);
     tr.barGroup = g;
     tr.barFill = fill;
+    tr.barLast = -1;
+    this.updateDurBar(tr);
   }
 
   private updateDurBar(tr: TrapEntity) {
     if (!tr.barFill) return;
     const f = Math.max(0.001, Math.min(1, tr.dur / tr.maxDur));
+    // Cheap: only touch the GPU-side material when the gauge actually moved
+    if (tr.barLast !== undefined && Math.abs(f - tr.barLast) < 0.004) return;
+    tr.barLast = f;
     tr.barFill.scale.x = f;
-    tr.barFill.position.x = -(1 - f) * 0.475;
     (tr.barFill.material as THREE.MeshBasicMaterial).color.set(f > 0.55 ? '#4ADE80' : f > 0.25 ? '#FACC15' : '#EF4444');
   }
 
@@ -1385,6 +1526,7 @@ export class BuzzOffEngine {
   }
 
   private resetEffects() {
+    this.resetBossHazards();
     this.delayed = [];
     this.fx = { timeSlow: 0, fear: 0 };
   }
@@ -1578,6 +1720,7 @@ export class BuzzOffEngine {
       squashTimer: 0,
       visual,
       ambient,
+      rt: boss ? this.makeBossRt(boss) : undefined,
     };
     this.bugs.push(bug);
 
@@ -1748,6 +1891,7 @@ export class BuzzOffEngine {
     if (!nearBug) {
       const pad = this.findNearestPad(this.pointerWorld.x, this.pointerWorld.z, 0.92);
       if (pad && pad.trapId !== null) {
+        if (this.traps.find((t) => t.id === pad.trapId)?.fly) return;
         this.selectedTrapEntityId = this.selectedTrapEntityId === pad.trapId ? null : pad.trapId;
         sound.playUi();
         this.emitHud();
@@ -1852,6 +1996,22 @@ export class BuzzOffEngine {
   private tryFireWeapon(x: number, z: number, isTouch: boolean) {
     const id = this.activeWeapon;
     if (this.weaponCd[id] > 0) return;
+    // Boss screech: weapons are silenced (traps & the dome still work)
+    if (this.deafT > 0) {
+      const now = performance.now();
+      if (now - this.emptyNoticeAt > 900) {
+        this.emptyNoticeAt = now;
+        this.spawnCallout('SILENCED!', this.pointerWorld.x, 1.2, this.pointerWorld.z, '#C084FC', 1.0, true);
+        sound.playArmorClink();
+      }
+      return;
+    }
+    // Boss wind: every swing lands off-target (the cursor ring shows where)
+    if (this.wind) {
+      const o = this.windOffset();
+      x += o.x;
+      z += o.z;
+    }
     if (this.weaponCharge[id] <= 0.001) {
       this.notifyEmpty(id);
       return;
@@ -1868,6 +2028,8 @@ export class BuzzOffEngine {
   private fireWeaponCore(id: WeaponId, x: number, z: number, isTouch: boolean) {
     const { def, lvl, damage, radius, cooldown } = this.getWeaponStats(id);
     const hitR = radius + (isTouch ? 0.26 : 0);
+    // Tapping can pop boss projectiles, cut webs and blow away clouds
+    if (this.shots.length > 0 || this.webs.length > 0 || this.clouds.length > 0) this.hitHazards(x, z, hitR);
 
     if (id === 'spray') {
       if (this.sprayFuel < 0.05) return;
@@ -2205,10 +2367,20 @@ export class BuzzOffEngine {
     knockback: number
   ) {
     if (b.hp <= 0) return;
+    if (b.rt?.under) return; // burrowed bosses cannot be touched
     if (this.firing) this.wHits++;
     const effArmor = pierce || b.armorShredTimer > 0 ? 0 : b.armor;
     const vuln = ((b.vulnTimer ?? 0) > 0 ? 1.5 : 1) * ((b.shrinkTimer ?? 0) > 0 ? 1.6 : 1);
     const dmg = Math.max(1, rawDmg * (1 - effArmor) * vuln);
+    // Boss shell soaks the damage first; once cracked the boss is stunned and exposed
+    if (b.rt && b.rt.shieldHp > 0) {
+      b.rt.shieldHp -= dmg;
+      b.flashTimer = 0.1;
+      b.flashColor = 0x7dd3fc;
+      if (source === 'swat') sound.playArmorClink();
+      if (b.rt.shieldHp <= 0) this.breakShield(b);
+      return;
+    }
     b.hp -= dmg;
     b.flashTimer = 0.11;
     b.flashColor = source === 'zap' ? 0x7dd3fc : 0xffffff;
@@ -2248,6 +2420,7 @@ export class BuzzOffEngine {
   ) {
     const idx = this.bugs.indexOf(b);
     if (idx !== -1) this.bugs.splice(idx, 1);
+    if (b.rt) this.endBossFight(b);
     this.worldGroup.remove(b.visual.root);
     this.disposeObject(b.visual.root);
 
@@ -2464,6 +2637,7 @@ export class BuzzOffEngine {
     this.updatePadsAndCursor();
     this.updateTraps(dt);
     this.updateBugs(dt);
+    this.updateBossHazards(dt);
     this.updateTreats(dt);
     this.updateFx(dt);
     this.updateStrikeAnim(dt);
@@ -2473,8 +2647,9 @@ export class BuzzOffEngine {
     this.updatePartyClock(dt);
     if (this.phase !== 'playing') return;
 
-    // Check defeat (all treats at 0%)
-    if (this.treats.length > 0 && this.treats.every((t) => t.hp <= 0)) {
+    // Check defeat: ONLY when the whole pooled cake health is gone. Losing one cake of
+    // several is a setback (fewer stars), never an instant game over.
+    if (this.treats.length > 0 && this.pooledFreshness() <= 0.0001) {
       this.finishLevel(false);
       return;
     }
@@ -2484,6 +2659,17 @@ export class BuzzOffEngine {
       this.hudAccum = 0;
       this.emitHud();
     }
+  }
+
+  /** Combined health of all cakes as 0..1 (sum of HP / sum of max HP). */
+  private pooledFreshness(): number {
+    let hp = 0;
+    let max = 0;
+    for (const t of this.treats) {
+      hp += Math.max(0, t.hp);
+      max += t.maxHp;
+    }
+    return max > 0 ? Math.min(1, hp / max) : 0;
   }
 
   private isHurry(): boolean {
@@ -2582,14 +2768,15 @@ export class BuzzOffEngine {
     this.rangeRing.visible = false;
     platformBridge.gameplayStop();
 
-    const totalHp = this.treats.reduce((s, t) => s + Math.max(0, t.hp), 0);
-    const totalMax = this.treats.reduce((s, t) => s + t.maxHp, 0) || 1;
-    const freshnessPct = Math.round((totalHp / totalMax) * 100);
+    // Pooled freshness: every cake's HP summed up = 100%. A fallen cake simply contributes 0.
+    const freshnessExact = this.pooledFreshness() * 100;
+    const freshnessPct = Math.round(freshnessExact);
     const treatsAlive = this.treats.filter((t) => t.hp > 0).length;
 
     let stars = 0;
     if (victory) {
-      stars = treatsAlive === this.treats.length && freshnessPct >= 80 ? 3 : freshnessPct >= 50 ? 2 : 1;
+      // 3★ needs MORE than 95% of the combined cake health, 2★ from 60%, otherwise 1★
+      stars = freshnessExact > 95 ? 3 : freshnessExact >= 60 ? 2 : 1;
       sound.playVictory();
       sound.setBgmMode('calm');
       platformBridge.happyTime(stars / 3);
@@ -2716,13 +2903,1016 @@ export class BuzzOffEngine {
     if (!this.pointerIsTouch && this.pointerOnTable && !building && this.phase === 'playing') {
       const st = this.getWeaponStats(this.activeWeapon);
       this.cursorRing.visible = true;
-      this.cursorRing.position.set(this.pointerWorld.x, 0.045, this.pointerWorld.z);
+      const wo = this.windOffset();
+      this.cursorRing.position.set(this.pointerWorld.x + wo.x, 0.045, this.pointerWorld.z + wo.z);
       this.cursorRing.scale.setScalar(st.radius);
-      this.cursorRingMat.color.set(st.def.color);
-      this.cursorRingMat.opacity = this.weaponCd[this.activeWeapon] > 0 ? 0.2 : 0.45;
+      this.cursorRingMat.color.set(this.deafT > 0 ? '#9CA3AF' : this.wind ? '#7DD3FC' : st.def.color);
+      this.cursorRingMat.opacity = this.deafT > 0 ? 0.15 : this.weaponCd[this.activeWeapon] > 0 ? 0.2 : 0.45;
     } else {
       this.cursorRing.visible = false;
     }
+  }
+
+  // ================= BOSS KITS: signature moves, hazards & counter-play =================
+  private lvlNo(): number {
+    return this.level.endless ? 26 : this.level.id;
+  }
+
+  /** Pause between two boss moves: shorter on later stages and when enraged. */
+  private bossInterval(b: BugEntity): number {
+    const base = Math.max(2.6, 4.9 - this.lvlNo() * 0.075);
+    return (base + Math.random() * 1.1) * (b.rt?.enraged ? 0.7 : 1);
+  }
+
+  private bossBusy(b: BugEntity): boolean {
+    return !!b.rt && !!b.rt.act && b.rt.act.phase !== 'rec';
+  }
+
+  private makeBossRt(def: BossDef): BossRt | undefined {
+    const kit = BOSS_KITS[def.baseKind];
+    if (!kit) return undefined;
+    return {
+      kit,
+      cd: 3.2 + Math.random() * 0.8,
+      bag: [],
+      act: null,
+      enraged: false,
+      shieldHp: 0,
+      shieldMax: 0,
+      shieldT: 0,
+      shieldMesh: null,
+      under: false,
+    };
+  }
+
+  // ----- telegraph helpers -----
+  private makeDisc(x: number, z: number, r: number, color: string, opacity = 0.3): THREE.Mesh {
+    const mat = new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false, side: THREE.DoubleSide });
+    const mesh = new THREE.Mesh(new THREE.CircleGeometry(1, 36), mat);
+    mesh.rotation.x = -Math.PI / 2;
+    mesh.position.set(x, 0.055, z);
+    mesh.scale.setScalar(r);
+    const edgeMat = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.9, depthWrite: false, side: THREE.DoubleSide });
+    const edge = new THREE.Mesh(new THREE.RingGeometry(0.92, 1, 40), edgeMat);
+    edge.position.z = 0.005;
+    mesh.add(edge);
+    this.worldGroup.add(mesh);
+    return mesh;
+  }
+
+  private makeLane(x: number, z: number, dx: number, dz: number, len: number, w: number, color: string): THREE.Mesh {
+    const mat = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.3, depthWrite: false, side: THREE.DoubleSide });
+    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), mat);
+    this.placeLane(mesh, x, z, dx, dz, len, w);
+    this.worldGroup.add(mesh);
+    return mesh;
+  }
+
+  private placeLane(mesh: THREE.Mesh, x: number, z: number, dx: number, dz: number, len: number, w: number) {
+    mesh.rotation.set(-Math.PI / 2, 0, Math.atan2(-dx, -dz));
+    mesh.position.set(x + dx * len * 0.5, 0.055, z + dz * len * 0.5);
+    mesh.scale.set(w, len, 1);
+  }
+
+  private clearTele(act: BossAct) {
+    for (const m of act.tele) {
+      this.worldGroup.remove(m);
+      this.disposeObject(m);
+    }
+    act.tele = [];
+  }
+
+  private lerp(a: number, b: number, t: number) {
+    return a + (b - a) * t;
+  }
+
+  // ----- trap helpers -----
+  private jamTrap(tr: TrapEntity, secs: number, color: string) {
+    if (this.isLure(tr.kind)) return;
+    tr.jam = Math.max(tr.jam ?? 0, secs);
+    tr.jamColor = color;
+  }
+
+  /** Boss attacks cripple a trap (wear + jam) but never destroy it outright. */
+  private bossHurtTrap(tr: TrapEntity, pct: number, jamSecs: number, color: string, text?: string) {
+    tr.dur = Math.max(tr.maxDur * 0.05, tr.dur - tr.maxDur * pct);
+    tr.warned = false;
+    this.jamTrap(tr, jamSecs, color);
+    this.spawnBurst(tr.x, 0.8, tr.z, color, 8, 3);
+    if (text) this.spawnCallout(text, tr.x, 1.7, tr.z, color, 1.0, true);
+  }
+
+  private tickJam(tr: TrapEntity, dt: number) {
+    tr.jam = (tr.jam ?? 0) - dt;
+    if (tr.jam > 0) {
+      if (!tr.jamMesh || tr.jamMesh.parent !== tr.visual.root) {
+        const mat = new THREE.MeshBasicMaterial({
+          color: tr.jamColor ?? '#CBD5E1',
+          transparent: true,
+          opacity: 0.38,
+          depthWrite: false,
+        });
+        const mesh = new THREE.Mesh(new THREE.SphereGeometry(0.85, 14, 10), mat);
+        mesh.position.y = 0.6;
+        tr.visual.root.add(mesh);
+        tr.jamMesh = mesh;
+      }
+      const mat = tr.jamMesh.material as THREE.MeshBasicMaterial;
+      mat.color.set(tr.jamColor ?? '#CBD5E1');
+      mat.opacity = 0.3 + Math.sin(this.elapsed * 12) * 0.1;
+      if (Math.random() < dt * 3) this.spawnParticle(tr.x + (Math.random() - 0.5) * 0.6, 1.2, tr.z + (Math.random() - 0.5) * 0.6, 0, 0.8, 0, 0, 0.5, 0.12, 0.02, '#FDE047', true);
+    } else {
+      this.dropJamMesh(tr);
+    }
+  }
+
+  private dropJamMesh(tr: TrapEntity) {
+    if (!tr.jamMesh) return;
+    tr.jamMesh.parent?.remove(tr.jamMesh);
+    this.disposeObject(tr.jamMesh);
+    tr.jamMesh = undefined;
+    tr.jam = 0;
+  }
+
+  private flingTrap(tr: TrapEntity, pad: PadEntity) {
+    const old = this.pads[tr.padIndex];
+    if (old) {
+      old.trapId = null;
+      old.mesh.visible = true;
+    }
+    pad.trapId = tr.id;
+    pad.mesh.visible = false;
+    tr.padIndex = pad.index;
+    tr.fly = { t: 0, dur: 0.95, sx: tr.x, sz: tr.z, ex: pad.x, ez: pad.z };
+    this.dropJamMesh(tr);
+    if (this.selectedTrapEntityId === tr.id) {
+      this.selectedTrapEntityId = null;
+      this.rangeRing.visible = false;
+    }
+    this.emitHud();
+  }
+
+  private updateFlyingTrap(tr: TrapEntity, dt: number) {
+    const f = tr.fly;
+    if (!f) return;
+    f.t += dt;
+    const p = Math.min(1, f.t / f.dur);
+    tr.visual.root.position.set(this.lerp(f.sx, f.ex, p), Math.sin(p * Math.PI) * 2.6, this.lerp(f.sz, f.ez, p));
+    tr.visual.root.rotation.y += dt * 16;
+    if (p >= 1) {
+      tr.x = f.ex;
+      tr.z = f.ez;
+      tr.fly = undefined;
+      tr.visual.root.position.set(tr.x, 0, tr.z);
+      tr.visual.root.rotation.y = 0;
+      tr.popScale = 1.35;
+      this.spawnRing(tr.x, tr.z, '#FACC15', 0.3, 1.5, 0.3);
+      this.bossHurtTrap(tr, 0.12, 1.6, '#FACC15', 'DAZED!');
+      sound.playDecoyPop();
+    }
+  }
+
+  // ----- cake helpers -----
+  private bossHitCake(b: BugEntity | null, t: TreatEntity, mult: number, dmgOverride?: number) {
+    if (t.hp <= 0) return;
+    if (this.domeTimer > 0) {
+      this.spawnRing(t.x, t.z, '#7DD3FC', 0.5, 1.8, 0.3);
+      return;
+    }
+    const dmg = dmgOverride ?? (b ? b.biteDamage * mult : 10 * mult);
+    t.hp = Math.max(0, t.hp - dmg);
+    t.ouchTimer = 0.34;
+    t.squash = -0.26;
+    this.damageFlash = Math.min(0.85, this.damageFlash + 0.42);
+    this.shakeAmp = Math.max(this.shakeAmp, 0.2);
+    this.spawnBurst(t.x, 0.8, t.z, t.visual.crumbColor, 7, 3);
+    if (t.hp <= 0) {
+      sound.playCakeKo();
+      this.spawnCallout('OH NO!', t.x, 1.9, t.z, '#EF4444', 1.35, true);
+    } else {
+      sound.playBite();
+    }
+  }
+
+  private bossShockwave(b: BugEntity, x: number, z: number, R: number, color: string, cakeMult: number, wearPct: number, jam: number) {
+    this.spawnRing(x, z, color, 0.4, R * 1.05, 0.38);
+    this.spawnRing(x, z, '#FFFFFF', 0.2, R * 0.75, 0.28);
+    this.spawnBurst(x, 0.5, z, color, 16, 5);
+    this.shakeAmp = Math.max(this.shakeAmp, 0.42);
+    sound.playChancla();
+    for (const tr of this.traps) {
+      if (tr.fly) continue;
+      if (Math.hypot(tr.x - x, tr.z - z) <= R + 0.35) this.bossHurtTrap(tr, wearPct, jam, color, 'JAMMED!');
+    }
+    for (const t of this.treats) {
+      if (t.hp > 0 && Math.hypot(t.x - x, t.z - z) <= R + t.visual.radius * 0.5) this.bossHitCake(b, t, cakeMult);
+    }
+  }
+
+  private dizzy(b: BugEntity, stun: number, vuln: number, text: string) {
+    b.stunTimer = Math.max(b.stunTimer, stun);
+    b.vulnTimer = Math.max(b.vulnTimer ?? 0, vuln);
+    this.spawnCallout(text, b.x, 2.3, b.z, '#FDE047', 1.2, true);
+    this.spawnRing(b.x, b.z, '#FDE047', 0.4, 1.8, 0.45);
+  }
+
+  // ----- AI core -----
+  private pickBossMove(b: BugEntity): BossMoveSpec | null {
+    const rt = b.rt!;
+    const moves = rt.kit.moves;
+    for (let tries = 0; tries < moves.length * 2; tries++) {
+      if (rt.bag.length === 0) {
+        rt.bag = moves.map((_, i) => i).sort(() => Math.random() - 0.5);
+      }
+      const spec = moves[rt.bag.pop()!];
+      if (this.bossMoveUsable(b, spec)) return spec;
+    }
+    return null;
+  }
+
+  private bossMoveUsable(b: BugEntity, spec: BossMoveSpec): boolean {
+    const treat = this.findNearestTreat(b.x, b.z);
+    if (!treat) return false;
+    const dist = Math.hypot(treat.x - b.x, treat.z - b.z);
+    const others = this.bugs.filter((o) => o !== b && o.kind !== 'golden' && !o.ambient).length;
+    switch (spec.id) {
+      case 'charge':
+        return dist > 3;
+      case 'leap':
+        return dist > 3.2;
+      case 'snatch':
+        return this.traps.some((t) => !t.fly && !this.isLure(t.kind));
+      case 'web':
+        return this.domeTimer <= 0 && this.treats.some((t) => t.hp > 0 && !t.webbed);
+      case 'spit':
+        return this.domeTimer <= 0;
+      case 'lob':
+        return this.domeTimer <= 0 || this.traps.length > 0;
+      case 'summon':
+        return this.bugs.length < 30;
+      case 'shield':
+        return b.rt!.shieldHp <= 0 && b.hp < b.maxHp * 0.97;
+      case 'gust':
+        return !this.wind && this.deafT <= 0;
+      case 'screech':
+        return this.deafT <= 0 && !this.wind;
+      case 'rally':
+        return others >= 3;
+      case 'cloud':
+        return this.clouds.length < 3;
+      default:
+        return true;
+    }
+  }
+
+  private startBossMove(b: BugEntity, spec: BossMoveSpec) {
+    const rt = b.rt!;
+    const treat = this.findNearestTreat(b.x, b.z);
+    if (!treat) return;
+    const wind = MOVE_WIND[spec.id] * (rt.enraged ? 0.85 : 1);
+    const act: BossAct = {
+      spec,
+      phase: 'wind',
+      t: 0,
+      wind,
+      rec: MOVE_REC[spec.id],
+      dirX: 0,
+      dirZ: 1,
+      len: 0,
+      speed: 0,
+      sx: b.x,
+      sz: b.z,
+      ex: b.x,
+      ez: b.z,
+      trapId: null,
+      hit: new Set<number>(),
+      tele: [],
+      tick: 0,
+    };
+    rt.act = act;
+    b.dashTimer = 0;
+    this.spawnCallout(spec.shout, b.x, 2.15, b.z, spec.color, 1.3, true);
+    const dx = treat.x - b.x;
+    const dz = treat.z - b.z;
+    const dist = Math.hypot(dx, dz) || 1;
+    const col = spec.color;
+
+    switch (spec.id) {
+      case 'charge': {
+        act.dirX = dx / dist;
+        act.dirZ = dz / dist;
+        act.len = Math.min(9.5, dist + 0.8);
+        const w = Math.max(1.3, b.radius * 1.5);
+        act.tele.push(this.makeLane(b.x, b.z, act.dirX, act.dirZ, act.len, w, col));
+        break;
+      }
+      case 'slam': {
+        act.len = 2.5 + b.scale * 0.35;
+        act.tele.push(this.makeDisc(b.x, b.z, act.len, col));
+        break;
+      }
+      case 'leap': {
+        const stand = treat.visual.radius + b.radius * 0.5 + 0.3;
+        act.ex = treat.x - (dx / dist) * stand;
+        act.ez = treat.z - (dz / dist) * stand;
+        act.len = 2.1;
+        act.tele.push(this.makeDisc(act.ex, act.ez, act.len, col));
+        break;
+      }
+      case 'blink': {
+        const base = Math.atan2(b.z - treat.z, b.x - treat.x);
+        const a = base + (Math.random() - 0.5) * 2.4;
+        const d = treat.visual.radius + b.radius * 0.5 + 0.55;
+        act.ex = Math.max(-TABLE_W / 2, Math.min(TABLE_W / 2, treat.x + Math.cos(a) * d));
+        act.ez = Math.max(-TABLE_D / 2, Math.min(TABLE_D / 2 - 0.6, treat.z + Math.sin(a) * d));
+        act.tele.push(this.makeDisc(act.ex, act.ez, 1.1, col, 0.4));
+        break;
+      }
+      case 'snatch': {
+        const cands = this.traps.filter((t) => !t.fly && !this.isLure(t.kind));
+        cands.sort((p, q) => Math.hypot(p.x - b.x, p.z - b.z) - Math.hypot(q.x - b.x, q.z - b.z));
+        const pick = cands[Math.min(cands.length - 1, Math.floor(Math.random() * Math.min(2, cands.length)))];
+        act.trapId = pick ? pick.id : null;
+        if (pick) act.tele.push(this.makeDisc(pick.x, pick.z, 1.0, col, 0.35));
+        break;
+      }
+      case 'cloud': {
+        const near = this.traps
+          .filter((t) => !t.fly && !this.isLure(t.kind))
+          .sort((p, q) => Math.hypot(p.x - b.x, p.z - b.z) - Math.hypot(q.x - b.x, q.z - b.z))[0];
+        act.ex = near ? near.x : treat.x;
+        act.ez = near ? near.z : treat.z;
+        act.len = 2.1;
+        act.tele.push(this.makeDisc(act.ex, act.ez, act.len, col, 0.28));
+        break;
+      }
+      default:
+        this.spawnRing(b.x, b.z, col, 0.4, 2.3, Math.max(0.4, wind));
+        break;
+    }
+  }
+
+  private interruptBossMove(b: BugEntity) {
+    const rt = b.rt!;
+    if (rt.act) this.clearTele(rt.act);
+    rt.act = null;
+    rt.cd = 2.2;
+    this.spawnCallout('INTERRUPTED!', b.x, 2.2, b.z, '#FDE047', 1.2, true);
+    this.spawnRing(b.x, b.z, '#FDE047', 0.4, 2.0, 0.4);
+    sound.playArmorClink();
+  }
+
+  private finishBossMove(b: BugEntity, act: BossAct, cdScale = 1) {
+    this.clearTele(act);
+    const rt = b.rt!;
+    rt.act = null;
+    rt.cd = this.bossInterval(b) * cdScale;
+  }
+
+  private updateBossAI(b: BugEntity, dt: number) {
+    const rt = b.rt;
+    if (!rt) return;
+
+    // Enrage at half health: faster, nastier, shorter pauses
+    if (!rt.enraged && b.hp < b.maxHp * 0.5) {
+      rt.enraged = true;
+      b.speed *= 1.2;
+      this.showBanner(`${b.bossDef?.name ?? 'BOSS'} IS ENRAGED!`, 'FASTER & MEANER!', 'boss');
+      this.shakeAmp = Math.max(this.shakeAmp, 0.35);
+      this.spawnRing(b.x, b.z, '#EF4444', 0.5, 4.4, 0.6);
+      sound.playBossHorn();
+    }
+
+    // Shell upkeep
+    if (rt.shieldMesh) {
+      rt.shieldT -= dt;
+      const mat = rt.shieldMesh.material as THREE.MeshBasicMaterial;
+      const frac = Math.max(0, rt.shieldHp / Math.max(1, rt.shieldMax));
+      mat.opacity = 0.16 + frac * 0.3 + Math.sin(this.elapsed * 9) * 0.04;
+      if (rt.shieldT <= 0 && rt.shieldHp > 0) {
+        rt.shieldHp = 0;
+        this.dropShield(b);
+      }
+    }
+
+    if (rt.under) b.stunTimer = 0;
+    const act = rt.act;
+    if (act) {
+      const interruptible = act.phase === 'wind' || (act.phase === 'go' && act.spec.id === 'charge');
+      if (interruptible && b.stunTimer > 0.28 && !rt.under) {
+        this.interruptBossMove(b);
+        return;
+      }
+      const airborne = act.phase === 'go' && (act.spec.id === 'leap' || act.spec.id === 'burrow');
+      if (b.stunTimer > 0 && !airborne) return;
+      this.tickBossAct(b, act, dt);
+      return;
+    }
+    if (b.stunTimer > 0) return;
+    rt.cd -= dt;
+    if (rt.cd <= 0) {
+      const spec = this.pickBossMove(b);
+      if (spec) this.startBossMove(b, spec);
+      else rt.cd = 0.9;
+    }
+  }
+
+  private tickBossAct(b: BugEntity, act: BossAct, dt: number) {
+    act.t += dt;
+    if (act.phase === 'wind') {
+      this.windupBoss(b, act, dt);
+      if (act.t >= act.wind) {
+        act.t = 0;
+        this.executeBossMove(b, act);
+      }
+    } else if (act.phase === 'go') {
+      this.runBossMove(b, act, dt);
+    } else if (act.t >= act.rec) {
+      this.finishBossMove(b, act);
+    }
+  }
+
+  private windupBoss(b: BugEntity, act: BossAct, dt: number) {
+    const pulse = 0.2 + 0.2 * (0.5 + 0.5 * Math.sin(act.t * 18));
+    for (const m of act.tele) (m.material as THREE.MeshBasicMaterial).opacity = pulse + (act.t / Math.max(0.1, act.wind)) * 0.22;
+    const id = act.spec.id;
+
+    if (id === 'charge') {
+      // keep aiming at the cake until the last third of the wind-up, then lock the lane
+      if (act.t < act.wind * 0.65) {
+        const t = this.findNearestTreat(b.x, b.z);
+        if (t) {
+          const dx = t.x - b.x;
+          const dz = t.z - b.z;
+          const d = Math.hypot(dx, dz) || 1;
+          act.dirX = dx / d;
+          act.dirZ = dz / d;
+          act.len = Math.min(9.5, d + 0.8);
+          const w = Math.max(1.3, b.radius * 1.5);
+          this.placeLane(act.tele[0], b.x, b.z, act.dirX, act.dirZ, act.len, w);
+        }
+      }
+      b.vx = 0;
+      b.vz = 0;
+    } else if (id === 'snatch') {
+      const tr = this.traps.find((t) => t.id === act.trapId);
+      act.tick -= dt;
+      if (tr && act.tick <= 0) {
+        act.tick = 0.14;
+        this.spawnLightning(new THREE.Vector3(b.x, 0.9, b.z), new THREE.Vector3(tr.x, 0.9, tr.z), act.spec.color);
+      }
+    } else if (id === 'burrow') {
+      if (Math.random() < dt * 22) this.spawnParticle(b.x + (Math.random() - 0.5) * 1.2, 0.2, b.z + (Math.random() - 0.5) * 1.2, 0, 1.6, 0, -4, 0.5, 0.2, 0.05, act.spec.color, true);
+    }
+  }
+
+  private executeBossMove(b: BugEntity, act: BossAct) {
+    const rt = b.rt!;
+    const spec = act.spec;
+    const col = spec.color;
+    const lvl = this.lvlNo();
+    const treat = this.findNearestTreat(b.x, b.z);
+    act.phase = 'rec';
+    act.t = 0;
+
+    switch (spec.id) {
+      case 'charge':
+        act.phase = 'go';
+        act.speed = Math.max(6.4, b.speed * 4.6);
+        break;
+      case 'leap':
+        act.phase = 'go';
+        act.sx = b.x;
+        act.sz = b.z;
+        break;
+      case 'burrow':
+        act.phase = 'go';
+        rt.under = true;
+        b.visual.root.visible = false;
+        b.stunTimer = 0;
+        act.speed = Math.max(4.6, b.speed * 3.4);
+        this.spawnBurst(b.x, 0.3, b.z, col, 14, 4);
+        this.spawnRing(b.x, b.z, col, 0.3, 2.0, 0.45);
+        break;
+      case 'slam': {
+        this.clearTele(act);
+        this.bossShockwave(b, b.x, b.z, act.len, col, 1.15, 0.3, 2.4);
+        b.vulnTimer = Math.max(b.vulnTimer ?? 0, 1.4);
+        break;
+      }
+      case 'gust': {
+        const base = treat ? Math.atan2(treat.z - b.z, treat.x - b.x) : Math.PI / 2;
+        const ang = base + (Math.random() < 0.5 ? 1 : -1) * (Math.PI / 2) + (Math.random() - 0.5) * 0.7;
+        const dur = rt.enraged ? 5.2 : 4.4;
+        this.wind = { t: dur, max: dur, dx: Math.cos(ang), dz: Math.sin(ang), color: col };
+        this.showBanner('GUST!', 'AIM AGAINST THE WIND', 'info');
+        for (let i = 0; i < 3; i++) this.spawnRing(b.x, b.z, col, 0.4 + i * 0.3, 5 + i * 1.4, 0.5 + i * 0.12);
+        this.shakeAmp = Math.max(this.shakeAmp, 0.22);
+        sound.playFan();
+        break;
+      }
+      case 'screech': {
+        this.deafT = 2.8 + (rt.enraged ? 0.6 : 0) + (lvl > 20 ? 0.4 : 0);
+        this.showBanner('EARS RINGING!', 'WEAPONS SILENT - USE TRAPS!', 'info');
+        for (let i = 0; i < 4; i++) this.spawnRing(b.x, b.z, col, 0.3 + i * 0.2, 6 + i * 1.5, 0.5 + i * 0.14);
+        for (const t of this.treats) if (t.hp > 0) t.ouchTimer = 0.6;
+        this.shakeAmp = Math.max(this.shakeAmp, 0.3);
+        sound.playZap(true);
+        break;
+      }
+      case 'web': {
+        const cands = this.treats.filter((t) => t.hp > 0 && !t.webbed).sort((p, q) => q.hp - p.hp);
+        const t = cands[0];
+        if (t) this.fireShot('web', b, t.x, t.z, { dur: 0.85, arc: 1.0, dmg: 0, color: col, treatId: t.id, size: 0.3 });
+        break;
+      }
+      case 'snatch': {
+        const tr = this.traps.find((x) => x.id === act.trapId);
+        this.clearTele(act);
+        if (tr && !tr.fly) {
+          const free = this.pads
+            .filter((p) => p.trapId === null)
+            .sort((p, q) => Math.hypot(q.x - b.x, q.z - b.z) - Math.hypot(p.x - b.x, p.z - b.z));
+          const pad = free[Math.floor(Math.random() * Math.min(3, free.length))];
+          this.spawnLightning(new THREE.Vector3(b.x, 0.9, b.z), new THREE.Vector3(tr.x, 0.9, tr.z), '#FFFFFF');
+          if (pad) {
+            this.spawnCallout('YANKED!', tr.x, 1.9, tr.z, col, 1.2, true);
+            this.flingTrap(tr, pad);
+          } else {
+            this.bossHurtTrap(tr, 0.2, 4, col, 'STUCK!');
+          }
+          sound.playGlue();
+        }
+        break;
+      }
+      case 'cloud': {
+        this.clearTele(act);
+        this.spawnCloud(act.ex, act.ez, act.len, col);
+        break;
+      }
+      case 'spit': {
+        const alive = this.treats.filter((t) => t.hp > 0);
+        const n = Math.min(4, 2 + (lvl >= 14 ? 1 : 0) + (rt.enraged ? 1 : 0));
+        for (let i = 0; i < n && alive.length > 0; i++) {
+          const t = alive[i % alive.length];
+          const tx = t.x + (Math.random() - 0.5) * 0.7;
+          const tz = t.z + (Math.random() - 0.5) * 0.7;
+          const d = Math.hypot(tx - b.x, tz - b.z);
+          this.fireShot('spit', b, tx, tz, { dur: Math.max(0.95, Math.min(2.6, d / 3.3)), arc: 0.35, dmg: b.biteDamage * 0.75, color: col, delay: i * 0.3, treatId: t.id, size: 0.24 });
+        }
+        break;
+      }
+      case 'lob': {
+        const n = Math.min(3, 1 + (lvl >= 16 ? 1 : 0) + (rt.enraged ? 1 : 0));
+        const cands = this.traps.filter((t) => !t.fly).sort(() => Math.random() - 0.5);
+        for (let i = 0; i < n; i++) {
+          const tr = cands[i];
+          if (tr) {
+            this.fireShot('bomb', b, tr.x, tr.z, { dur: 1.6, arc: 2.8, dmg: 0, color: col, delay: i * 0.45, trapId: tr.id, size: 0.3, marker: true });
+          } else if (treat && this.domeTimer <= 0) {
+            this.fireShot('bomb', b, treat.x, treat.z, { dur: 1.6, arc: 2.8, dmg: b.biteDamage * 0.9, color: col, delay: i * 0.45, treatId: treat.id, size: 0.3, marker: true });
+          }
+        }
+        break;
+      }
+      case 'summon': {
+        const kind: BugKind = spec.minion ?? b.bossDef?.summonKind ?? b.kind;
+        const cnt = 2 + (lvl >= 12 ? 1 : 0) + (rt.enraged ? 1 : 0);
+        for (let i = 0; i < cnt && this.bugs.length < 34; i++) {
+          const a = (i / cnt) * Math.PI * 2 + Math.random();
+          this.spawnBug(kind, Math.max(-5.8, Math.min(5.8, b.x + Math.cos(a) * 1.4)), Math.max(-4.0, Math.min(2.5, b.z + Math.sin(a) * 1.4)));
+        }
+        this.spawnBurst(b.x, 0.8, b.z, col, 14, 4);
+        break;
+      }
+      case 'shield': {
+        this.dropShield(b);
+        rt.shieldMax = b.maxHp * (0.07 + lvl * 0.0015);
+        rt.shieldHp = rt.shieldMax;
+        rt.shieldT = 7.5;
+        const mat = new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.4, depthWrite: false });
+        const mesh = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 14), mat);
+        const sc = Math.max(1.2, b.radius * 1.25);
+        mesh.scale.setScalar(sc);
+        mesh.position.y = 0.5 * b.scale;
+        b.visual.root.add(mesh);
+        rt.shieldMesh = mesh;
+        sound.playArmorClink();
+        break;
+      }
+      case 'blink': {
+        this.spawnBurst(b.x, 0.8, b.z, col, 14, 4);
+        this.spawnRing(b.x, b.z, col, 0.3, 2, 0.35);
+        b.x = act.ex;
+        b.z = act.ez;
+        b.vx = 0;
+        b.vz = 0;
+        b.biteTimer = 0.2;
+        this.clearTele(act);
+        this.spawnBurst(b.x, 0.8, b.z, col, 14, 4);
+        this.spawnRing(b.x, b.z, col, 0.3, 2, 0.35);
+        sound.playZap(false);
+        break;
+      }
+      case 'rally': {
+        this.spawnRing(b.x, b.z, col, 0.4, 4.6, 0.55);
+        for (const o of this.bugs) {
+          if (o.kind === 'golden' || o.ambient) continue;
+          if (Math.hypot(o.x - b.x, o.z - b.z) < 4.6) o.hasteTimer = 3.8;
+        }
+        break;
+      }
+    }
+  }
+
+  private runBossMove(b: BugEntity, act: BossAct, dt: number) {
+    const rt = b.rt!;
+    const spec = act.spec;
+    if (spec.id === 'charge') {
+      const sp = act.speed * Math.max(0.55, b.slowFactor);
+      const step = sp * dt;
+      b.x += act.dirX * step;
+      b.z += act.dirZ * step;
+      b.vx = 0;
+      b.vz = 0;
+      act.len -= step;
+      if (Math.random() < dt * 40) this.spawnParticle(b.x, 0.3, b.z, 0, 1, 0, -2, 0.4, 0.18, 0.04, spec.color, true);
+      for (const tr of this.traps) {
+        if (act.hit.has(tr.id) || tr.fly) continue;
+        if (Math.hypot(tr.x - b.x, tr.z - b.z) < b.radius * 0.85 + 0.55) {
+          act.hit.add(tr.id);
+          this.bossHurtTrap(tr, 0.38, 3.2, spec.color, 'SMASHED!');
+          this.shakeAmp = Math.max(this.shakeAmp, 0.3);
+          sound.playDecoyPop();
+        }
+      }
+      const tt = this.findNearestTreat(b.x, b.z);
+      const hitCake = !!tt && Math.hypot(tt.x - b.x, tt.z - b.z) <= tt.visual.radius + b.radius * 0.6;
+      if (act.len <= 0 || hitCake) {
+        if (hitCake && tt) this.bossHitCake(b, tt, 1.6);
+        this.shakeAmp = Math.max(this.shakeAmp, 0.3);
+        this.spawnRing(b.x, b.z, spec.color, 0.4, 2.4, 0.4);
+        this.clearTele(act);
+        // the big counter-play window: a charging boss is spent afterwards
+        this.dizzy(b, 1.9, 2.6, 'EXHAUSTED!');
+        this.finishBossMove(b, act, 0.8);
+      }
+    } else if (spec.id === 'leap') {
+      const dur = 0.95;
+      const p = Math.min(1, act.t / dur);
+      b.x = this.lerp(act.sx, act.ex, p);
+      b.z = this.lerp(act.sz, act.ez, p);
+      b.vx = 0;
+      b.vz = 0;
+      b.hopProgress = p < 1 ? p : -1;
+      for (const m of act.tele) m.scale.setScalar(act.len * (0.85 + 0.15 * Math.sin(act.t * 20)));
+      if (p >= 1) {
+        this.clearTele(act);
+        this.bossShockwave(b, b.x, b.z, act.len, spec.color, 1.1, 0.22, 1.8);
+        this.dizzy(b, 1.3, 2.0, 'DIZZY!');
+        this.finishBossMove(b, act, 0.85);
+      }
+    } else if (spec.id === 'burrow') {
+      const t = this.findNearestTreat(b.x, b.z);
+      b.stunTimer = 0;
+      b.vx = 0;
+      b.vz = 0;
+      let arrived = !t;
+      if (t) {
+        const dx = t.x - b.x;
+        const dz = t.z - b.z;
+        const d = Math.hypot(dx, dz) || 1;
+        const stop = t.visual.radius + b.radius * 0.6 + 0.2;
+        if (d > stop) {
+          b.x += (dx / d) * act.speed * dt;
+          b.z += (dz / d) * act.speed * dt;
+        } else arrived = true;
+      }
+      act.tick -= dt;
+      if (act.tick <= 0) {
+        act.tick = 0.16;
+        for (let i = 0; i < 3; i++) this.spawnParticle(b.x + (Math.random() - 0.5) * 0.8, 0.12, b.z + (Math.random() - 0.5) * 0.8, (Math.random() - 0.5) * 1.4, 1.8, (Math.random() - 0.5) * 1.4, -6, 0.5, 0.2, 0.05, spec.color, true);
+      }
+      if (arrived || act.t > 2.1) {
+        rt.under = false;
+        b.visual.root.visible = true;
+        this.bossShockwave(b, b.x, b.z, 2.1, spec.color, 1.1, 0.25, 2.0);
+        this.dizzy(b, 1.1, 2.4, 'SURFACED!');
+        this.finishBossMove(b, act, 0.9);
+      }
+    }
+  }
+
+  private dropShield(b: BugEntity) {
+    const rt = b.rt;
+    if (!rt?.shieldMesh) return;
+    rt.shieldMesh.parent?.remove(rt.shieldMesh);
+    this.disposeObject(rt.shieldMesh);
+    rt.shieldMesh = null;
+  }
+
+  private breakShield(b: BugEntity) {
+    const rt = b.rt!;
+    rt.shieldHp = 0;
+    this.dropShield(b);
+    this.spawnBurst(b.x, 0.9, b.z, rt.act?.spec.color ?? '#7DD3FC', 22, 5);
+    this.spawnRing(b.x, b.z, '#FFFFFF', 0.4, 3.2, 0.45);
+    sound.playDecoyPop();
+    this.dizzy(b, 1.3, 3.6, 'SHELL CRACKED!');
+  }
+
+  // ----- projectiles (spit / bombs / web shots) -----
+  private fireShot(
+    kind: BossShot['kind'],
+    b: BugEntity,
+    tx: number,
+    tz: number,
+    o: { dur: number; arc: number; dmg: number; color: string; delay?: number; treatId?: number; trapId?: number; size?: number; marker?: boolean }
+  ) {
+    const mat = new THREE.MeshBasicMaterial({ color: o.color, transparent: true, opacity: 0.95 });
+    const mesh = new THREE.Mesh(new THREE.SphereGeometry(1, 12, 10), mat);
+    const size = o.size ?? 0.25;
+    mesh.scale.setScalar(size);
+    mesh.position.set(b.x, 1.1, b.z);
+    mesh.visible = !(o.delay && o.delay > 0);
+    this.worldGroup.add(mesh);
+    const marker = o.marker ? this.makeDisc(tx, tz, 1.25, o.color, 0.26) : null;
+    this.shots.push({
+      kind,
+      mesh,
+      marker,
+      sx: b.x,
+      sz: b.z,
+      tx,
+      tz,
+      x: b.x,
+      z: b.z,
+      t: -(o.delay ?? 0),
+      dur: o.dur,
+      arc: o.arc,
+      dmg: o.dmg,
+      color: o.color,
+      treatId: o.treatId ?? null,
+      trapId: o.trapId ?? null,
+      size,
+    });
+  }
+
+  private removeShot(s: BossShot) {
+    const i = this.shots.indexOf(s);
+    if (i !== -1) this.shots.splice(i, 1);
+    this.worldGroup.remove(s.mesh);
+    this.disposeObject(s.mesh);
+    if (s.marker) {
+      this.worldGroup.remove(s.marker);
+      this.disposeObject(s.marker);
+    }
+  }
+
+  private shotLanded(s: BossShot) {
+    if (s.kind === 'web') {
+      const t = this.treats.find((x) => x.id === s.treatId);
+      if (t && t.hp > 0 && !t.webbed) {
+        if (this.domeTimer > 0) {
+          this.spawnRing(t.x, t.z, '#7DD3FC', 0.5, 1.8, 0.3);
+        } else {
+          this.applyWeb(t, s.color);
+        }
+      }
+    } else if (s.kind === 'spit') {
+      const t = this.treats.find((x) => x.id === s.treatId);
+      this.spawnBurst(s.tx, 0.6, s.tz, s.color, 8, 3);
+      if (t) this.bossHitCake(null, t, 1, s.dmg);
+    } else {
+      this.spawnRing(s.tx, s.tz, s.color, 0.3, 2.4, 0.4);
+      this.spawnBurst(s.tx, 0.7, s.tz, s.color, 16, 5);
+      this.shakeAmp = Math.max(this.shakeAmp, 0.28);
+      sound.playChancla();
+      if (s.trapId !== null) {
+        for (const tr of this.traps) {
+          if (tr.fly) continue;
+          if (Math.hypot(tr.x - s.tx, tr.z - s.tz) <= 1.5) this.bossHurtTrap(tr, tr.id === s.trapId ? 0.34 : 0.15, 3, s.color, 'BOOM!');
+        }
+      } else {
+        const t = this.treats.find((x) => x.id === s.treatId);
+        if (t) this.bossHitCake(null, t, 1, s.dmg);
+      }
+    }
+    this.removeShot(s);
+  }
+
+  private shotPopped(s: BossShot) {
+    this.spawnBurst(s.x, 1.0, s.z, s.color, 10, 3.6);
+    this.spawnRing(s.x, s.z, '#FFFFFF', 0.2, 1.1, 0.25);
+    this.spawnCallout('POP!', s.x, 1.5, s.z, '#FFFFFF', 0.95, true);
+    sound.playSplat(2);
+    this.removeShot(s);
+  }
+
+  // ----- webs on cakes -----
+  private applyWeb(t: TreatEntity, color: string) {
+    const r = t.visual.radius * 1.25 + 0.15;
+    const g = new THREE.Group();
+    const mat = () => new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.85, depthWrite: false });
+    for (const rr of [0.45, 0.78, 0.97]) {
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(r * rr, 0.03, 5, 32), mat());
+      ring.rotation.x = Math.PI / 2;
+      ring.position.y = Math.sqrt(1 - rr * rr) * r * 1.05 + 0.05;
+      g.add(ring);
+    }
+    for (let i = 0; i < 3; i++) {
+      const mer = new THREE.Mesh(new THREE.TorusGeometry(r, 0.03, 5, 32), mat());
+      mer.rotation.y = (i * Math.PI) / 3;
+      mer.scale.y = 1.05;
+      g.add(mer);
+    }
+    const dome = new THREE.Mesh(
+      new THREE.SphereGeometry(r, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2),
+      new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.2, depthWrite: false, side: THREE.DoubleSide })
+    );
+    g.add(dome);
+    g.position.set(t.x, 0.02, t.z);
+    this.worldGroup.add(g);
+    const hp = this.lvlNo() <= 6 ? 2 : 3;
+    const web: WebHazard = { treat: t, hp, maxHp: hp, t: 0, hitCd: 0, group: g, color };
+    t.webbed = web;
+    this.webs.push(web);
+    this.spawnCallout('WEBBED! TAP IT!', t.x, 2.1, t.z, color, 1.15, true);
+    this.spawnBurst(t.x, 0.9, t.z, color, 12, 3);
+    sound.playGlue();
+  }
+
+  private removeWeb(w: WebHazard, text?: string) {
+    const i = this.webs.indexOf(w);
+    if (i !== -1) this.webs.splice(i, 1);
+    this.worldGroup.remove(w.group);
+    this.disposeObject(w.group);
+    if (w.treat.webbed === w) w.treat.webbed = undefined;
+    if (text) {
+      this.spawnCallout(text, w.treat.x, 2.0, w.treat.z, '#4ADE80', 1.15, true);
+      this.spawnBurst(w.treat.x, 0.9, w.treat.z, w.color, 12, 4);
+    }
+  }
+
+  // ----- clouds (ink / dust / flash / shock) -----
+  private spawnCloud(x: number, z: number, r: number, color: string) {
+    if (this.clouds.length >= 3) this.removeCloud(this.clouds[0]);
+    const g = new THREE.Group();
+    const body = new THREE.Mesh(
+      new THREE.SphereGeometry(1, 18, 12),
+      new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.4, depthWrite: false })
+    );
+    body.scale.set(r, r * 0.55, r);
+    body.position.y = r * 0.3;
+    const base = this.makeDisc(0, 0, r, color, 0.25);
+    this.worldGroup.remove(base);
+    base.position.set(0, 0.06, 0);
+    g.add(body, base);
+    g.position.set(x, 0, z);
+    this.worldGroup.add(g);
+    this.clouds.push({ x, z, r, t: 7.5, max: 7.5, hitCd: 0, group: g, color });
+    this.spawnCallout('TAP THE CLOUD!', x, 1.9, z, color, 1.05, true);
+  }
+
+  private removeCloud(c: CloudHazard) {
+    const i = this.clouds.indexOf(c);
+    if (i !== -1) this.clouds.splice(i, 1);
+    this.worldGroup.remove(c.group);
+    this.disposeObject(c.group);
+  }
+
+  // ----- player taps vs. hazards -----
+  private hitHazards(x: number, z: number, r: number) {
+    for (const s of [...this.shots]) {
+      if (s.t < 0) continue;
+      if (Math.hypot(s.x - x, s.z - z) <= r + 0.6) this.shotPopped(s);
+    }
+    for (const w of [...this.webs]) {
+      if (w.hitCd > 0) continue;
+      if (Math.hypot(w.treat.x - x, w.treat.z - z) <= w.treat.visual.radius * 1.2 + r * 0.5 + 0.35) {
+        w.hitCd = 0.2;
+        w.hp -= 1;
+        this.spawnBurst(w.treat.x, 1.0, w.treat.z, w.color, 6, 3);
+        sound.playSwat(true);
+        if (w.hp <= 0) this.removeWeb(w, 'CUT FREE!');
+        else this.spawnCallout(`${w.hp} MORE!`, w.treat.x, 2.0, w.treat.z, '#FFFFFF', 0.9, true);
+      }
+    }
+    for (const c of [...this.clouds]) {
+      if (c.hitCd > 0) continue;
+      if (Math.hypot(c.x - x, c.z - z) <= c.r + r * 0.4) {
+        c.hitCd = 0.2;
+        c.t -= 2.4;
+        this.spawnBurst(x, 0.8, z, c.color, 8, 3.5);
+        if (c.t <= 0) {
+          this.spawnCallout('CLEARED!', c.x, 1.7, c.z, '#4ADE80', 1.1, true);
+          this.removeCloud(c);
+        }
+      }
+    }
+  }
+
+  private windOffset(): { x: number; z: number } {
+    const w = this.wind;
+    if (!w) return { x: 0, z: 0 };
+    const k = 1.2 * Math.min(1, w.t / 0.5);
+    return { x: w.dx * k, z: w.dz * k };
+  }
+
+  private updateBossHazards(dt: number) {
+    if (this.deafT > 0) this.deafT = Math.max(0, this.deafT - dt);
+
+    if (this.wind) {
+      this.wind.t -= dt;
+      if (Math.random() < dt * 34) {
+        const w = this.wind;
+        const px = -w.dz;
+        const pz = w.dx;
+        const off = (Math.random() - 0.5) * 12;
+        this.spawnParticle(-w.dx * 7 + px * off, 0.4 + Math.random() * 1.6, -w.dz * 4 + pz * off, w.dx * 10, 0, w.dz * 10, 0, 0.9, 0.14, 0.05, '#E0F2FE', true, true);
+      }
+      if (this.wind.t <= 0) this.wind = null;
+    }
+
+    for (const s of [...this.shots]) {
+      s.t += dt;
+      if (s.t < 0) continue;
+      s.mesh.visible = true;
+      const p = Math.min(1, s.t / s.dur);
+      s.x = this.lerp(s.sx, s.tx, p);
+      s.z = this.lerp(s.sz, s.tz, p);
+      const y = 0.85 + Math.sin(p * Math.PI) * s.arc;
+      s.mesh.position.set(s.x, y, s.z);
+      const pulse = 1 + Math.sin(this.elapsed * 22) * 0.15;
+      s.mesh.scale.setScalar(s.size * pulse);
+      if (s.marker) (s.marker.material as THREE.MeshBasicMaterial).opacity = 0.2 + 0.15 * Math.sin(this.elapsed * 14);
+      if (Math.random() < dt * 20) this.spawnParticle(s.x, y, s.z, 0, 0.2, 0, 0, 0.3, 0.12, 0.02, s.color, true);
+      if (p >= 1) this.shotLanded(s);
+    }
+
+    for (const w of [...this.webs]) {
+      w.t += dt;
+      if (w.hitCd > 0) w.hitCd -= dt;
+      const t = w.treat;
+      if (t.hp <= 0 || w.t > 12) {
+        this.removeWeb(w, t.hp > 0 ? 'WEB GONE' : undefined);
+        continue;
+      }
+      if (this.domeTimer <= 0) {
+        // the sticky web slowly eats the cake until the player cuts it
+        t.hp = Math.max(0, t.hp - t.maxHp * 0.011 * dt);
+        if (t.hp <= 0) {
+          sound.playCakeKo();
+          this.spawnCallout('OH NO!', t.x, 1.9, t.z, '#EF4444', 1.35, true);
+        }
+      }
+      w.group.rotation.y = Math.sin(this.elapsed * 3) * 0.05;
+      w.group.scale.setScalar(1 + Math.sin(this.elapsed * 7) * 0.015);
+    }
+
+    for (const c of [...this.clouds]) {
+      c.t -= dt;
+      if (c.hitCd > 0) c.hitCd -= dt;
+      if (c.t <= 0) {
+        this.removeCloud(c);
+        continue;
+      }
+      const fade = Math.min(1, c.t / 1.0);
+      c.group.scale.setScalar(0.92 + Math.sin(this.elapsed * 3 + c.x) * 0.04);
+      c.group.children.forEach((ch) => {
+        const m = (ch as THREE.Mesh).material as THREE.MeshBasicMaterial | undefined;
+        if (m && 'opacity' in m) m.opacity = (ch === c.group.children[0] ? 0.4 : 0.25) * fade;
+      });
+      for (const tr of this.traps) {
+        if (tr.fly || this.isLure(tr.kind)) continue;
+        if (Math.hypot(tr.x - c.x, tr.z - c.z) <= c.r) this.jamTrap(tr, 0.35, c.color);
+      }
+      if (Math.random() < dt * 9) {
+        const a = Math.random() * Math.PI * 2;
+        const rr = Math.random() * c.r * 0.9;
+        this.spawnParticle(c.x + Math.cos(a) * rr, 0.3, c.z + Math.sin(a) * rr, 0, 0.7, 0, 0, 0.8, 0.28, 0.08, c.color, true);
+      }
+    }
+  }
+
+  /** Clears everything a boss left behind (called when the last boss falls). */
+  private endBossFight(b: BugEntity) {
+    if (b.rt?.act) this.clearTele(b.rt.act);
+    if (this.bugs.some((o) => o !== b && o.isBoss && o.hp > 0)) return;
+    for (const s of [...this.shots]) this.removeShot(s);
+    for (const w of [...this.webs]) this.removeWeb(w);
+    for (const c of [...this.clouds]) this.removeCloud(c);
+    this.wind = null;
+    this.deafT = 0;
+    for (const tr of this.traps) if ((tr.jam ?? 0) > 0.5) tr.jam = 0.5;
+  }
+
+  private resetBossHazards() {
+    this.shots = [];
+    this.webs = [];
+    this.clouds = [];
+    this.wind = null;
+    this.deafT = 0;
   }
 
   private updateTraps(dt: number) {
@@ -2730,6 +3920,20 @@ export class BuzzOffEngine {
       if (tr.popScale > 1) {
         tr.popScale = Math.max(1, tr.popScale - dt * 2.8);
         tr.visual.root.scale.setScalar(tr.popScale);
+      }
+      // Boss interference: flung traps fly, jammed traps are out of action
+      if (tr.fly) {
+        this.updateFlyingTrap(tr, dt);
+        this.updateDurBar(tr);
+        continue;
+      }
+      if ((tr.jam ?? 0) > 0) {
+        this.tickJam(tr, dt);
+        this.updateDurBar(tr);
+        this.checkTrapWarning(tr);
+        continue;
+      } else if (tr.jamMesh) {
+        this.dropJamMesh(tr);
       }
       const metaLvl = this.save.trapLvls[tr.kind] || 1;
       const metaMult = 1 + (metaLvl - 1) * 0.22;
@@ -3004,9 +4208,13 @@ export class BuzzOffEngine {
       const nx = dx / dist;
       const nz = dz / dist;
 
+      // Boss signature kit (telegraphed moves, hazards, counter-play)
+      if (b.rt) this.updateBossAI(b, dt * (this.fx.timeSlow > 0 ? 0.45 : 1));
+      const halted = b.stunTimer > 0 || this.bossBusy(b);
+
       // Special abilities (wasp dash, hopper leap, stinkbug puff, boss moves!)
-      if (b.stunTimer <= 0) {
-        if (b.kind === 'hopper' || b.kind === 'toad' || b.kind === 'flea' || (b.isBoss && b.bossDef?.ability === 'hop')) {
+      if (b.stunTimer <= 0 && !halted) {
+        if (!b.rt && (b.kind === 'hopper' || b.kind === 'toad' || b.kind === 'flea' || (b.isBoss && b.bossDef?.ability === 'hop'))) {
           if (b.hopProgress >= 0) {
             b.hopProgress += dt * 1.65;
             if (b.hopProgress >= 1) b.hopProgress = -1;
@@ -3042,7 +4250,7 @@ export class BuzzOffEngine {
           }
         }
 
-        if (b.isBoss && b.bossDef) {
+        if (b.isBoss && b.bossDef && !b.rt) {
           b.abilityTimer -= dt;
           if (b.abilityTimer <= 0) {
             const ab = b.bossDef.ability;
@@ -3077,7 +4285,9 @@ export class BuzzOffEngine {
       // Movement
       const speedMult =
         (b.stunTimer > 0 ? 0 : 1) * b.slowFactor * (b.hasteTimer > 0 ? 1.38 : 1) * (this.fx.timeSlow > 0 ? 0.4 : 1);
-      if (b.dashTimer > 0 && b.stunTimer <= 0) {
+      if (halted) {
+        // stunned or busy with a boss move: stand still
+      } else if (b.dashTimer > 0 && b.stunTimer <= 0) {
         b.dashTimer -= dt;
         b.x += b.dashDirX * b.speed * 2.45 * dt;
         b.z += b.dashDirZ * b.speed * 2.45 * dt;
@@ -3869,6 +5079,8 @@ export class BuzzOffEngine {
       weaponCharge: chargeFrac,
       weaponRefill: refill,
       activeFx: { ...this.fx },
+      silenced: this.deafT,
+      windy: this.wind ? this.wind.t : 0,
       refrostCost: this.getRefrostCost(),
       canRefrost: this.canRefrost(),
       boss: bossBug && bossBug.bossDef
@@ -3877,6 +5089,11 @@ export class BuzzOffEngine {
             title: bossBug.bossDef.title,
             hp: Math.max(0, Math.ceil(bossBug.hp)),
             maxHp: bossBug.maxHp,
+            style: bossBug.rt?.kit.style ?? '',
+            tip: bossBug.rt?.kit.tip ?? '',
+            move: bossBug.rt?.act && bossBug.rt.act.phase === 'wind' ? bossBug.rt.act.spec.shout : null,
+            enraged: !!bossBug.rt?.enraged,
+            shield: bossBug.rt && bossBug.rt.shieldHp > 0 ? bossBug.rt.shieldHp / Math.max(1, bossBug.rt.shieldMax) : 0,
           }
         : null,
       selectedTrap,

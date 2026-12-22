@@ -416,6 +416,14 @@ export interface BossHud {
   title: string;
   hp: number;
   maxHp: number;
+  /** personality line + how to beat it (from the boss kit) */
+  style: string;
+  tip: string;
+  /** shout of the move being wound up right now (null when idle) */
+  move: string | null;
+  enraged: boolean;
+  /** 0..1 shell health (0 = no shell) */
+  shield: number;
 }
 
 export interface BannerNotice {
@@ -453,6 +461,10 @@ export interface HudSnapshot {
   weaponCharge: Record<WeaponId, number>; // 0..1 charge left
   weaponRefill: Record<WeaponId, number>; // coins needed to top the weapon up (0 = full)
   activeFx: { timeSlow: number; fear: number };
+  /** seconds of boss "screech" silence left on the weapons */
+  silenced: number;
+  /** seconds of boss wind left (weapon hits drift sideways) */
+  windy: number;
   domeCost: number;
   refrostCost: number;
   canRefrost: boolean;

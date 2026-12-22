@@ -7,7 +7,7 @@ BUZZ OFF CAKE (a.k.a. *BUZZ OFF! — Cake Guard*) is a colourful 3D tower-defens
 ## ✨ Features
 
 - **30 handcrafted stages** – each with its own theme, cakes, table & scenery, bug mix and boss.
-- **30 unique bosses** – every boss is a completely different creature with its own 3D model (worm, snail, scorpion, spider, cobra, dragon…), silly accessories and special abilities (dash, summon, hop, boost, empress rage…).
+- **30 unique bosses** – every boss is a completely different creature with its own 3D model (worm, snail, scorpion, spider, cobra, dragon…), silly accessories **and its own move-set** (see *Boss move-sets* below).
 - **Mini-bosses in the waves** – each stage's boss creature also marches in that stage's regular waves as a small, much weaker version.
 - **Endless Frenzy** mode – unlocked after beating stage 25, with an infinite swarm and rotating bosses.
 - **Gear is NOT unlimited** – every weapon has a *charge* gauge that only burns when it actually hits bugs, and every trap has *durability* that only wears while it is working on bugs (a Poison Cake / Honey Decoy is its own HP: once eaten it is gone; a Tesla Coil loses energy with every zap; a Candy Mine has a few blasts). Spent traps fall apart and free their pad; empty weapons can be refilled with coins (you also get a free partial recharge between waves) and damaged traps can be repaired from the trap pill. Upgrading a trap refills it.
@@ -20,9 +20,31 @@ BUZZ OFF CAKE (a.k.a. *BUZZ OFF! — Cake Guard*) is a colourful 3D tower-defens
 - **A new weapon or trap after EVERY stage** – clearing each of the 30 stages adds one more, more special tool to the bottom tool belt (scrollable with touch, mouse wheel or arrows). The old Powers system has been removed.
 - **Party clock & stale cakes** – every stage has a time limit (shown next to the wave counter); when it runs out the cakes are lost. Cakes also slowly go stale while a wave is running (twice as fast in the final 20% of the clock), so stages and Endless Frenzy can never drag on forever. Finishing early pays a speed bonus.
 - **Bakery shop & Empire upgrades** – spend the cash you earn on permanent upgrades.
-- **Combos & Sugar Rush fever**, golden bonus bugs, star ratings (1-3 ★ per stage).
+- **Combos & Sugar Rush fever**, golden bonus bugs, star ratings (1-3 ★ per stage). Stars are based on the *pooled* health of all cakes (sum of HP = 100%): **3★ needs over 95%**, 2★ from 60%. Losing one cake of several never ends the run – only losing all of them does.
 - Expressive cakes whose faces react to the danger around them 😰
 - Touch-friendly controls, procedural audio and auto-saving progress (localStorage).
+
+## 👑 Boss move-sets
+
+Bosses are no longer "a big bug with more HP". Each one has a signature kit (`src/game/bossKits.ts`), telegraphs its attacks, forces you to change strategy, and can be beaten with the tools of its own stage. At 50% HP every boss **enrages** (faster, shorter pauses).
+
+| Move | What it does | How to answer it |
+| ---- | ------------ | ---------------- |
+| Charge | Red lane, then smashes through traps toward the cake | Glue/stun it; afterwards it is **exhausted** (+50% damage) |
+| Slam | Red circle – wears and jams nearby traps | Stay out / strike during recovery |
+| Leap | Lands on a marked spot next to a cake | Dizzy after landing (+50% damage) |
+| Gust | Wind shoves every weapon hit sideways | Aim against the wind (cursor ring shows the real hit point) |
+| Screech | Weapons go silent for a few seconds | Let traps and the Glass Dome carry the fight |
+| Web | Webs a cake (drains it) | **Tap the web** to cut it free (or shoot the web ball) |
+| Snatch | Yanks a trap off its pad and flings it elsewhere | Keep a free pad nearby – flung traps are dazed |
+| Cloud | Ink / dust / flash cloud jams traps inside | **Tap the cloud** to blow it away |
+| Spit / Lob | Bolts at the cakes / bombs at your traps | **Tap them** in mid-air |
+| Summon / Rally | Calls a squad / hastes every bug | Clear the squad, use area tools |
+| Shield | Boss gets a shell that soaks damage | Crack it → boss is stunned and exposed |
+| Burrow | Goes underground (untargetable) and pops up under the cakes | Hit it when it surfaces dizzy |
+| Blink | Teleports next to a cake (marker first) | Watch the marker |
+
+Heavy stuns (e.g. La Chancla) **interrupt** a boss while it is winding up a move.
 
 ## 🗺️ Stages
 

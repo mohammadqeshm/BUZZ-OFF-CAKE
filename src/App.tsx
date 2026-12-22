@@ -556,6 +556,39 @@ export function App() {
                     style={{ width: `${Math.max(2, (hud.boss.hp / hud.boss.maxHp) * 100)}%` }}
                   />
                 </div>
+                {hud.boss.shield > 0 && (
+                  <div className="mt-1 w-full h-1.5 rounded-full bg-black/50 border border-[#7DD3FC]/60 overflow-hidden">
+                    <div
+                      className="h-full bg-[#7DD3FC] transition-[width] duration-100"
+                      style={{ width: `${Math.max(3, hud.boss.shield * 100)}%` }}
+                    />
+                  </div>
+                )}
+                {hud.boss.move ? (
+                  <div className="mt-1 text-center font-display text-[11px] font-bold text-[#FF8FA3] animate-pulse-soft">
+                    ⚠ {hud.boss.move}
+                  </div>
+                ) : hud.boss.style ? (
+                  <div className="mt-1 text-center text-[10px] font-extrabold leading-tight text-[#FFE7B0]/90">
+                    {hud.boss.enraged && <span className="text-[#FF4D6D]">ENRAGED! </span>}
+                    {hud.boss.style} <span className="text-[#86EFAC]">TIP: {hud.boss.tip}</span>
+                  </div>
+                ) : null}
+              </div>
+            )}
+
+            {(hud.silenced > 0 || hud.windy > 0) && (
+              <div className="flex items-center gap-1.5">
+                {hud.silenced > 0 && (
+                  <span className="rounded-full border-2 border-[#2B1810] bg-[#C084FC] px-2.5 py-0.5 font-display text-[11px] font-bold text-[#2B1810]">
+                    🔇 WEAPONS SILENT {hud.silenced.toFixed(1)}s
+                  </span>
+                )}
+                {hud.windy > 0 && (
+                  <span className="rounded-full border-2 border-[#2B1810] bg-[#7DD3FC] px-2.5 py-0.5 font-display text-[11px] font-bold text-[#2B1810]">
+                    💨 WIND {hud.windy.toFixed(1)}s
+                  </span>
+                )}
               </div>
             )}
 

@@ -438,6 +438,13 @@ export const ResultModal: React.FC<ResultProps> = ({
           </div>
         )}
 
+        {result.victory && !result.endless && (
+          <div className="mb-2 text-[11px] font-extrabold text-[#7C5E4C] uppercase tracking-wide">
+            {result.treatsTotal > 1 ? `${result.treatsAlive}/${result.treatsTotal} cakes standing · ` : ''}
+            cake health {result.freshnessPct}%{result.stars < 3 ? ' · 3★ needs over 95%' : ' · perfect!'}
+          </div>
+        )}
+
         {/* NEW TOOL UNLOCKED showcase! */}
         {unlockedMeta && (
           <div className="relative overflow-hidden rounded-2xl border-[3px] border-[#2B1810] bg-gradient-to-br from-[#FEF08A] via-[#FDE68A] to-[#FDBA74] p-3 my-3 flex items-center gap-3 text-left">
