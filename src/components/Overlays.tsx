@@ -40,7 +40,7 @@ export const TitleOverlay: React.FC<TitleProps> = ({ save, onPlay, onOpenLevels,
   const totalStars = Object.values(save.stars).reduce((a, b) => a + b, 0);
 
   return (
-    <div className="pointer-events-none fixed inset-0 z-20 flex flex-col items-center justify-between safe-top safe-bottom px-4 py-6 sm:py-9">
+    <div className="pointer-events-none fixed inset-0 z-20 flex flex-col items-center justify-between overflow-hidden px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))] sm:pt-[max(1.25rem,env(safe-area-inset-top))] sm:pb-[max(2rem,env(safe-area-inset-bottom))] short:pt-[max(0.5rem,env(safe-area-inset-top))] short:pb-[max(0.5rem,env(safe-area-inset-bottom))] short:px-[max(1rem,env(safe-area-inset-left))]">
       {/* Top-left subtle progress chip only if player has started */}
       <div className="w-full max-w-5xl flex items-center justify-between">
         {save.bankCash > 0 || totalStars > 0 ? (
@@ -61,15 +61,15 @@ export const TitleOverlay: React.FC<TitleProps> = ({ save, onPlay, onOpenLevels,
       </div>
 
       {/* Center-upper floating logo leaving the live 3D cake completely visible in the middle! */}
-      <div className="animate-float-slow mt-16 sm:mt-3 mb-auto">
+      <div className="animate-float-slow mt-14 sm:mt-3 short:mt-0 mb-auto max-w-full">
         <BrandLogo />
       </div>
 
       {/* Bottom crisp CTA cluster */}
-      <div className="pointer-events-auto flex flex-col items-center gap-3 pb-2 sm:pb-3 animate-pop-in">
+      <div className="pointer-events-auto flex flex-col items-center gap-3 short:gap-1.5 pb-2 sm:pb-3 short:pb-0 animate-pop-in">
         <button
           onClick={onPlay}
-          className="sticker-btn animate-pulse-soft group flex items-center gap-3 rounded-2xl bg-[#22C55E] px-11 sm:px-14 py-3.5 sm:py-4 font-display text-2xl sm:text-3xl font-bold text-[#FFF9EE] tracking-wide"
+          className="sticker-btn animate-pulse-soft group flex items-center gap-3 rounded-2xl bg-[#22C55E] px-9 min-[380px]:px-11 sm:px-14 py-3.5 sm:py-4 short:py-2 short:px-10 font-display text-2xl sm:text-3xl short:text-xl font-bold text-[#FFF9EE] tracking-wide"
         >
           <Play className="w-7 h-7 sm:w-8 sm:h-8 fill-current" />
           <span className="text-stroke-sm">
@@ -80,14 +80,14 @@ export const TitleOverlay: React.FC<TitleProps> = ({ save, onPlay, onOpenLevels,
         <div className="flex items-center gap-3">
           <button
             onClick={onOpenLevels}
-            className="sticker-btn-sm flex items-center gap-2 rounded-xl bg-[#FFF9EE] px-5 py-2.5 font-display text-base font-bold text-[#2B1810]"
+            className="sticker-btn-sm flex items-center gap-2 rounded-xl bg-[#FFF9EE] px-5 py-2.5 short:py-1.5 font-display text-base font-bold text-[#2B1810]"
           >
             <Map className="w-4 h-4 stroke-[2.8]" />
             <span>LEVELS</span>
           </button>
           <button
             onClick={onOpenShop}
-            className="sticker-btn-sm relative flex items-center gap-2 rounded-xl bg-[#FFD166] px-5 py-2.5 font-display text-base font-bold text-[#2B1810]"
+            className="sticker-btn-sm relative flex items-center gap-2 rounded-xl bg-[#FFD166] px-5 py-2.5 short:py-1.5 font-display text-base font-bold text-[#2B1810]"
           >
             <ShoppingBag className="w-4 h-4 stroke-[2.8]" />
             <span>SHOP</span>
@@ -136,15 +136,15 @@ export const ShopModal: React.FC<ShopProps> = ({
 
   return (
     <div className="fixed inset-0 z-40 flex items-center justify-center bg-[#2B1810]/55 backdrop-blur-xs p-3 sm:p-5">
-      <div className="sticker-panel animate-pop-in w-full max-w-2xl max-h-[88dvh] rounded-3xl flex flex-col overflow-hidden">
+      <div className="sticker-panel animate-pop-in w-full max-w-2xl max-h-[94dvh] sm:max-h-[88dvh] rounded-3xl flex flex-col overflow-hidden">
         {/* Header */}
         <div className="flex items-center justify-between px-4 sm:px-5 py-3.5 bg-[#FF4D6D] border-b-[3px] border-[#2B1810]">
           <div className="flex items-center gap-2.5 text-[#FFF9EE]">
-            <ShoppingBag className="w-6 h-6 stroke-[2.8]" />
-            <h2 className="font-display text-xl sm:text-2xl font-bold text-stroke-xs">BAKERY SHOP</h2>
+            <ShoppingBag className="hidden min-[380px]:block w-6 h-6 stroke-[2.8]" />
+            <h2 className="font-display text-lg min-[380px]:text-xl sm:text-2xl font-bold text-stroke-xs">BAKERY SHOP</h2>
           </div>
-          <div className="flex items-center gap-2.5">
-            <div className="flex items-center gap-1.5 rounded-full bg-[#FFF9EE] border-2 border-[#2B1810] px-3 py-1 font-display text-base font-bold text-[#15803D]">
+          <div className="flex items-center gap-1.5 sm:gap-2.5">
+            <div className="flex items-center gap-1.5 rounded-full bg-[#FFF9EE] border-2 border-[#2B1810] px-2 sm:px-3 py-1 font-display text-sm sm:text-base font-bold text-[#15803D]">
               <CashIcon className="w-5 h-4" />
               <span>${save.bankCash}</span>
             </div>
@@ -189,18 +189,18 @@ export const ShopModal: React.FC<ShopProps> = ({
               return (
                 <div
                   key={id}
-                  className={`flex items-center gap-3 rounded-2xl border-2 border-[#2B1810] p-2.5 sm:p-3 ${
+                  className={`flex items-center gap-2 sm:gap-3 rounded-2xl border-2 border-[#2B1810] p-2 sm:p-3 ${
                     unlocked ? 'bg-white' : 'bg-[#EFE7DA] opacity-75'
                   }`}
                 >
                   <div
-                    className="w-12 h-12 sm:w-14 sm:h-14 shrink-0 rounded-xl border-2 border-[#2B1810] flex items-center justify-center"
+                    className="w-11 h-11 sm:w-14 sm:h-14 shrink-0 rounded-xl border-2 border-[#2B1810] flex items-center justify-center"
                     style={{ backgroundColor: unlocked ? w.accent : '#E2D9CA' }}
                   >
                     {unlocked ? <ToolIcon id={id} className="w-10 h-10" /> : <Lock className="w-5 h-5 text-[#6B4F3F]" />}
                   </div>
                   <div className="flex-1 min-w-0">
-                    <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
                       <span className="font-display text-sm sm:text-base font-bold truncate">{w.name}</span>
                       {unlocked && (
                         <span className="text-[11px] font-extrabold px-1.5 py-0.5 rounded bg-[#F6ECDC] border border-[#2B1810]/30">
@@ -213,7 +213,7 @@ export const ShopModal: React.FC<ShopProps> = ({
                     </div>
                     {unlocked && (
                       <div className="text-[10px] font-extrabold text-[#0E7490] mt-0.5">
-                        ⚡ {Math.round(w.durability * (1 + (lvl - 1) * 0.12))} CHARGE • {w.hitCost} PER BUG HIT • REFILL ${w.refillCost}
+                        ♾️ UNLIMITED USES • NEVER RUNS OUT
                       </div>
                     )}
                     {unlocked && <Pips lvl={lvl} max={w.maxMetaLvl} color={w.color} />}
@@ -222,7 +222,7 @@ export const ShopModal: React.FC<ShopProps> = ({
                     <button
                       disabled={maxed || save.bankCash < cost}
                       onClick={() => onBuyWeapon(id)}
-                      className={`sticker-btn-sm shrink-0 rounded-xl px-3.5 py-2 font-display text-sm font-bold min-w-[78px] ${
+                      className={`sticker-btn-sm shrink-0 rounded-xl px-2.5 sm:px-3.5 py-2 font-display text-xs sm:text-sm font-bold min-w-[58px] sm:min-w-[78px] ${
                         maxed ? 'bg-[#E5E7EB] text-[#6B7280]' : 'bg-[#22C55E] text-[#FFF9EE]'
                       }`}
                     >
@@ -246,12 +246,12 @@ export const ShopModal: React.FC<ShopProps> = ({
                 return (
                   <div
                     key={id}
-                    className={`flex items-center gap-3 rounded-2xl border-2 border-[#2B1810] p-2.5 sm:p-3 ${
+                    className={`flex items-center gap-2 sm:gap-3 rounded-2xl border-2 border-[#2B1810] p-2 sm:p-3 ${
                       unlocked ? 'bg-white' : 'bg-[#EFE7DA] opacity-75'
                     }`}
                   >
                     <div
-                      className="w-12 h-12 sm:w-14 sm:h-14 shrink-0 rounded-xl border-2 border-[#2B1810] flex items-center justify-center"
+                      className="w-11 h-11 sm:w-14 sm:h-14 shrink-0 rounded-xl border-2 border-[#2B1810] flex items-center justify-center"
                       style={{ backgroundColor: unlocked ? t.accent : '#E2D9CA' }}
                     >
                       {unlocked ? <ToolIcon id={id} className="w-10 h-10" /> : <Lock className="w-5 h-5 text-[#6B4F3F]" />}
@@ -279,7 +279,7 @@ export const ShopModal: React.FC<ShopProps> = ({
                       <button
                         disabled={maxed || save.bankCash < cost}
                         onClick={() => onBuyTrap(id)}
-                        className={`sticker-btn-sm shrink-0 rounded-xl px-3.5 py-2 font-display text-sm font-bold min-w-[78px] ${
+                        className={`sticker-btn-sm shrink-0 rounded-xl px-2.5 sm:px-3.5 py-2 font-display text-xs sm:text-sm font-bold min-w-[58px] sm:min-w-[78px] ${
                           maxed ? 'bg-[#E5E7EB] text-[#6B7280]' : 'bg-[#22C55E] text-[#FFF9EE]'
                         }`}
                       >
@@ -300,12 +300,12 @@ export const ShopModal: React.FC<ShopProps> = ({
                 const cost = maxed ? 0 : DOME_GADGET.metaCosts[lvl - 1];
                 return (
                   <div
-                    className={`flex items-center gap-3 rounded-2xl border-2 border-[#2B1810] p-2.5 sm:p-3 ${
+                    className={`flex items-center gap-2 sm:gap-3 rounded-2xl border-2 border-[#2B1810] p-2 sm:p-3 ${
                       unlocked ? 'bg-white' : 'bg-[#EFE7DA] opacity-75'
                     }`}
                   >
                     <div
-                      className="w-12 h-12 sm:w-14 sm:h-14 shrink-0 rounded-xl border-2 border-[#2B1810] flex items-center justify-center"
+                      className="w-11 h-11 sm:w-14 sm:h-14 shrink-0 rounded-xl border-2 border-[#2B1810] flex items-center justify-center"
                       style={{ backgroundColor: unlocked ? DOME_GADGET.accent : '#E2D9CA' }}
                     >
                       {unlocked ? <ToolIcon id="dome" className="w-10 h-10" /> : <Lock className="w-5 h-5 text-[#6B4F3F]" />}
@@ -321,7 +321,7 @@ export const ShopModal: React.FC<ShopProps> = ({
                       <button
                         disabled={maxed || save.bankCash < cost}
                         onClick={onBuyDome}
-                        className={`sticker-btn-sm shrink-0 rounded-xl px-3.5 py-2 font-display text-sm font-bold min-w-[78px] ${
+                        className={`sticker-btn-sm shrink-0 rounded-xl px-2.5 sm:px-3.5 py-2 font-display text-xs sm:text-sm font-bold min-w-[58px] sm:min-w-[78px] ${
                           maxed ? 'bg-[#E5E7EB] text-[#6B7280]' : 'bg-[#22C55E] text-[#FFF9EE]'
                         }`}
                       >
@@ -344,7 +344,7 @@ export const ShopModal: React.FC<ShopProps> = ({
               const cost = maxed ? 0 : e.costs[lvl];
               return (
                 <div key={id} className="flex items-center gap-3 rounded-2xl border-2 border-[#2B1810] bg-white p-2.5 sm:p-3">
-                  <div className="w-12 h-12 sm:w-14 sm:h-14 shrink-0 rounded-xl border-2 border-[#2B1810] bg-[#FFF7E6] flex items-center justify-center">
+                  <div className="w-11 h-11 sm:w-14 sm:h-14 shrink-0 rounded-xl border-2 border-[#2B1810] bg-[#FFF7E6] flex items-center justify-center">
                     <EmpireIcon id={id} className="w-9 h-9" />
                   </div>
                   <div className="flex-1 min-w-0">
@@ -360,7 +360,7 @@ export const ShopModal: React.FC<ShopProps> = ({
                   <button
                     disabled={maxed || save.bankCash < cost}
                     onClick={() => onBuyEmpire(id)}
-                    className={`sticker-btn-sm shrink-0 rounded-xl px-3.5 py-2 font-display text-sm font-bold min-w-[78px] ${
+                    className={`sticker-btn-sm shrink-0 rounded-xl px-2.5 sm:px-3.5 py-2 font-display text-xs sm:text-sm font-bold min-w-[58px] sm:min-w-[78px] ${
                       maxed ? 'bg-[#E5E7EB] text-[#6B7280]' : 'bg-[#22C55E] text-[#FFF9EE]'
                     }`}
                   >
@@ -398,7 +398,7 @@ export const ResultModal: React.FC<ResultProps> = ({
 
   return (
     <div className="fixed inset-0 z-30 flex items-center justify-center bg-[#2B1810]/45 backdrop-blur-[2px] p-3 sm:p-5">
-      <div className="sticker-panel animate-pop-in w-full max-w-md max-h-[92dvh] overflow-y-auto rounded-3xl p-4 sm:p-5 text-center">
+      <div className="sticker-panel animate-pop-in w-full max-w-md max-h-[94dvh] overflow-y-auto rounded-3xl p-3 sm:p-5 short:p-3 text-center">
         {/* Header banner */}
         <div
           className={`rounded-2xl border-[3px] border-[#2B1810] py-2.5 px-4 mb-3 ${
@@ -428,13 +428,19 @@ export const ResultModal: React.FC<ResultProps> = ({
                 className={`animate-star-pop ${s === 2 ? '-mt-3' : ''}`}
                 style={{ animationDelay: `${120 + i * 140}ms` }}
               >
-                <StarIcon filled={result.stars >= s} className={s === 2 ? 'w-14 h-14' : 'w-11 h-11'} />
+                <StarIcon filled={result.stars >= s} className={s === 2 ? 'w-14 h-14 short:w-10 short:h-10' : 'w-11 h-11 short:w-8 short:h-8'} />
               </div>
             ))}
           </div>
         ) : (
           <div className="flex justify-center my-2">
-            <MoodFaceIcon mood="crying" className="w-16 h-16" />
+            <MoodFaceIcon mood="crying" className="w-16 h-16 short:w-11 short:h-11" />
+          </div>
+        )}
+
+        {!result.victory && !result.timeUp && (
+          <div className="rounded-xl border-2 border-[#2B1810] bg-[#FEE2E2] px-3 py-1.5 mb-2 font-display text-xs font-bold text-[#B91C1C]">
+            A CAKE WAS EATEN — GUARD EVERY CAKE AND TRY AGAIN!
           </div>
         )}
 
@@ -567,8 +573,8 @@ export const PauseModal: React.FC<PauseProps> = ({
 
   return (
     <div className="fixed inset-0 z-30 flex items-center justify-center bg-[#2B1810]/50 backdrop-blur-xs p-4">
-      <div className="sticker-panel animate-pop-in w-full max-w-xs rounded-3xl p-5 flex flex-col gap-2.5 text-center">
-        <h2 className="font-display text-3xl font-bold mb-1">PAUSED</h2>
+      <div className="sticker-panel animate-pop-in w-full max-w-xs max-h-[94dvh] overflow-y-auto rounded-3xl p-5 short:p-3 flex flex-col gap-2.5 short:gap-1.5 text-center">
+        <h2 className="font-display text-3xl short:text-2xl font-bold mb-1 short:mb-0">PAUSED</h2>
 
         <button
           onClick={onResume}

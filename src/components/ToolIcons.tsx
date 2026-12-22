@@ -249,7 +249,7 @@ export const BrandLogo: React.FC<{ compact?: boolean }> = ({ compact = false }) 
     {/* Main chunky sticker wordmark */}
     <div className="relative flex items-center">
       <h1
-        className="font-display text-[54px] sm:text-8xl font-bold tracking-tight text-[#FFF9EE] leading-none -rotate-2 whitespace-nowrap"
+        className="font-display text-[clamp(40px,15vw,64px)] sm:text-7xl md:text-8xl short:!text-5xl font-bold tracking-tight text-[#FFF9EE] leading-none -rotate-2 whitespace-nowrap"
         style={{
           WebkitTextStroke: '9px #2B1810',
           paintOrder: 'stroke fill',

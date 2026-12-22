@@ -47,6 +47,9 @@ import {
   WeaponId,
 } from './types';
 
+/** Weapons (swatter, spray, ...) never run out: no charge burn, no empty state, no refills. */
+const UNLIMITED_WEAPONS = true;
+
 interface TreatEntity {
   id: number;
   x: number;
@@ -881,6 +884,7 @@ export class BuzzOffEngine {
   }
 
   private weaponRefillCost(id: WeaponId): number {
+    if (UNLIMITED_WEAPONS) return 0;
     const max = this.weaponMax(id);
     const missing = max - this.weaponCharge[id];
     if (missing < 0.5) return 0;
@@ -903,7 +907,11 @@ export class BuzzOffEngine {
   }
 
   private wearWeapon(id: WeaponId, amount: number) {
-    if (amount <= 0) return;
+    // Weapons are UNLIMITED: they never lose charge, never run empty and never need a refill.
+    if (amount <= 0 || UNLIMITED_WEAPONS) {
+      this.weaponCharge[id] = this.weaponMax(id);
+      return;
+    }
     this.weaponCharge[id] = Math.max(0, this.weaponCharge[id] - amount);
     if (this.weaponCharge[id] <= 0) {
       this.spawnCallout(`${WEAPONS[id].name.toUpperCase()} EMPTY!`, 0, 1.9, 1.1, '#EF4444', 1.25, true);
@@ -1744,6 +1752,12 @@ export class BuzzOffEngine {
     window.addEventListener('pointercancel', this.onPointerUp);
     el.addEventListener('contextmenu', this.onContextMenu);
     window.addEventListener('resize', this.handleResize);
+    window.addEventListener('orientationchange', this.handleOrientation);
+    // Also follow the container itself (mobile URL-bar show/hide, split-screen, devtools, ...)
+    if (typeof ResizeObserver !== 'undefined') {
+      this.resizeObserver = new ResizeObserver(() => this.handleResize());
+      this.resizeObserver.observe(this.container);
+    }
     window.addEventListener('keydown', this.onKeyDown);
     document.addEventListener('visibilitychange', this.onVisibility);
   }
@@ -2033,7 +2047,7 @@ export class BuzzOffEngine {
 
     if (id === 'spray') {
       if (this.sprayFuel < 0.05) return;
-      this.sprayFuel = Math.max(0, this.sprayFuel - 0.055);
+      if (!UNLIMITED_WEAPONS) this.sprayFuel = Math.max(0, this.sprayFuel - 0.055);
       this.weaponCd.spray = cooldown;
       this.triggerStrikeAnim('spray', x, z);
       sound.playSpray();
@@ -2647,9 +2661,10 @@ export class BuzzOffEngine {
     this.updatePartyClock(dt);
     if (this.phase !== 'playing') return;
 
-    // Check defeat: ONLY when the whole pooled cake health is gone. Losing one cake of
-    // several is a setback (fewer stars), never an instant game over.
-    if (this.treats.length > 0 && this.pooledFreshness() <= 0.0001) {
+    // Check defeat: the moment ANY single cake is eaten the party is over and the stage is lost.
+    if (this.treats.length > 0 && this.treats.some((t) => t.hp <= 0.0001)) {
+      const eaten = this.treats.find((t) => t.hp <= 0.0001)!;
+      this.spawnCallout('A CAKE WAS EATEN!', eaten.x, 2.2, eaten.z, '#EF4444', 1.5, true);
       this.finishLevel(false);
       return;
     }
@@ -4914,10 +4929,19 @@ export class BuzzOffEngine {
   }
 
   // ---------------- CAMERA & RESIZE ----------------
+  private resizeObserver: ResizeObserver | null = null;
+
+  /** Orientation changes report their final size a moment later on many mobile browsers. */
+  private handleOrientation = () => {
+    this.handleResize();
+    window.setTimeout(this.handleResize, 120);
+    window.setTimeout(this.handleResize, 400);
+  };
+
   private handleResize = () => {
     const rect = this.container.getBoundingClientRect();
-    this.width = Math.max(300, rect.width || window.innerWidth);
-    this.height = Math.max(300, rect.height || window.innerHeight);
+    this.width = Math.max(100, rect.width || window.innerWidth);
+    this.height = Math.max(100, rect.height || window.innerHeight);
     this.renderer.setSize(this.width, this.height, false);
     this.camera.aspect = this.width / this.height;
     this.updateCameraFraming();
@@ -4939,7 +4963,10 @@ export class BuzzOffEngine {
     const pitch = THREE.MathUtils.degToRad(isPortrait ? 47 : 45);
     const distForW = needW / Math.tan(hRad);
     const distForH = (needH * Math.sin(pitch) + 1.1) / Math.tan(vRad);
-    const dist = Math.max(distForW, distForH, 12.6);
+    // Short landscape screens (phones on their side): the top bar and the tool dock cover a big
+    // share of the height, so pull the camera back a little and lift the table above the dock.
+    const shortLandscape = !isPortrait && this.height < 520;
+    const dist = Math.max(distForW, distForH, 12.6) * (shortLandscape ? 1.2 : 1);
 
     // Keep fog strictly behind the playable tabletop at every viewport aspect ratio!
     if (this.scene.fog instanceof THREE.Fog) {
@@ -4947,7 +4974,7 @@ export class BuzzOffEngine {
       this.scene.fog.far = dist + 44;
     }
 
-    this.camTarget.set(0, 0.25, isPortrait ? 0.35 : 0.28);
+    this.camTarget.set(0, 0.25, isPortrait ? 0.35 : shortLandscape ? 1.1 : 0.28);
     this.camBasePos.set(
       0,
       this.camTarget.y + Math.sin(pitch) * dist,
@@ -5033,8 +5060,8 @@ export class BuzzOffEngine {
     const chargeFrac = {} as Record<WeaponId, number>;
     const refill = {} as Record<WeaponId, number>;
     for (const id of WEAPON_ORDER) {
-      chargeFrac[id] = Math.max(0, Math.min(1, this.weaponCharge[id] / this.weaponMax(id)));
-      refill[id] = this.weaponRefillCost(id);
+      chargeFrac[id] = UNLIMITED_WEAPONS ? 1 : Math.max(0, Math.min(1, this.weaponCharge[id] / this.weaponMax(id)));
+      refill[id] = UNLIMITED_WEAPONS ? 0 : this.weaponRefillCost(id);
     }
 
     const placedTraps: HudSnapshot['placedTraps'] = {};
@@ -5123,6 +5150,9 @@ export class BuzzOffEngine {
     window.removeEventListener('pointercancel', this.onPointerUp);
     el.removeEventListener('contextmenu', this.onContextMenu);
     window.removeEventListener('resize', this.handleResize);
+    window.removeEventListener('orientationchange', this.handleOrientation);
+    this.resizeObserver?.disconnect();
+    this.resizeObserver = null;
     window.removeEventListener('keydown', this.onKeyDown);
     document.removeEventListener('visibilitychange', this.onVisibility);
 

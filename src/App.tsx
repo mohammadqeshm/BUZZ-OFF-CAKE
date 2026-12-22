@@ -231,91 +231,35 @@ export function App() {
     const w = WEAPONS[id];
     const active = hud.activeWeapon === id && !hud.selectedTrapToBuild;
     const cd = hud.weaponCooldowns[id] || 0;
-    const charge = hud.weaponCharge[id] ?? 1;
-    const refill = hud.weaponRefill[id] ?? 0;
-    const empty = charge <= 0.001;
-    const canRefill = refill > 0 && hud.coins >= refill;
     return (
       <button
         key={id}
-        onClick={() => {
-          if (empty) {
-            if (refill > 0) engineRef.current?.refillWeapon(id);
-            return;
-          }
-          engineRef.current?.selectWeapon(id);
-        }}
-        title={`${w.name}${idx < 9 ? ` (${idx + 1})` : ''} — ${Math.round(charge * 100)}% charge${
-          refill > 0 ? ` • refill ${refill} coins` : ''
-        }`}
-        className={`relative shrink-0 flex flex-col items-center justify-center rounded-2xl border-[2.5px] border-[#2B1810] w-[50px] h-[56px] sm:w-[62px] sm:h-[64px] ${id === 'spray' ? 'pb-2' : 'pb-1'} transition-transform cursor-pointer overflow-hidden ${
-          empty
-            ? 'bg-[#EAE2D6] shadow-[0_2px_0_#2B1810]'
-            : active
+        onClick={() => engineRef.current?.selectWeapon(id)}
+        title={`${w.name}${idx < 9 ? ` (${idx + 1})` : ''} — unlimited`}
+        className={`relative shrink-0 flex flex-col items-center justify-center rounded-2xl border-[2.5px] border-[#2B1810] w-[50px] h-[56px] sm:w-[62px] sm:h-[64px] short:w-[46px] short:h-[50px] pb-1 transition-transform cursor-pointer overflow-hidden ${
+          active
             ? 'bg-[#FFD166] -translate-y-1 shadow-[0_4px_0_#2B1810] ring-2 ring-[#FF4D6D]'
             : 'bg-[#FFF9EE] hover:-translate-y-0.5 shadow-[0_3px_0_#2B1810]'
         }`}
       >
         {/* Cooldown sweep */}
-        {cd > 0.02 && id !== 'spray' && !empty && (
+        {cd > 0.02 && id !== 'spray' && (
           <div
             className="absolute inset-x-0 bottom-0 bg-[#2B1810]/35 pointer-events-none"
             style={{ height: `${Math.round(cd * 100)}%` }}
           />
         )}
-        {/* Spray pressure bar */}
-        {id === 'spray' && (
-          <div className="absolute bottom-[7px] inset-x-0 h-1 bg-[#2B1810]/20">
-            <div
-              className="h-full bg-[#14B8A6] transition-[width] duration-75"
-              style={{ width: `${Math.round(hud.sprayFuel * 100)}%` }}
-            />
-          </div>
-        )}
-        {/* Weapon charge (burns only when it hits bugs) */}
-        <div className="absolute bottom-0 inset-x-0 h-[7px] bg-[#2B1810]/25 border-t border-[#2B1810]/60">
-          <div
-            className="h-full transition-[width] duration-100"
-            style={{
-              width: `${Math.round(charge * 100)}%`,
-              backgroundColor: charge > 0.5 ? '#22C55E' : charge > 0.2 ? '#F59E0B' : '#EF4444',
-            }}
-          />
-        </div>
         {idx < 9 && (
           <span className="hidden md:block absolute top-0.5 left-1.5 text-[9px] font-black text-[#6B4F3F]">
             {idx + 1}
           </span>
         )}
-        <div className={empty ? 'opacity-40 grayscale' : ''}>
+        <div>
           <ToolIcon id={id} className="w-7 h-7 sm:w-8 sm:h-8 relative z-10" />
         </div>
         <span className="font-display text-[9px] sm:text-[10px] font-bold leading-none mt-0.5 relative z-10">
-          {empty ? (
-            <span className={`inline-flex items-center gap-0.5 ${canRefill ? 'text-[#15803D]' : 'text-[#B91C1C]'}`}>
-              <CoinIcon className="w-2.5 h-2.5" />
-              {refill}
-            </span>
-          ) : (
-            w.shortName
-          )}
+          {w.shortName}
         </span>
-        {/* Quick top-up when the gauge is getting low */}
-        {!empty && refill > 0 && charge < 0.6 && (
-          <span
-            role="button"
-            aria-label={`Refill ${w.name}`}
-            onClick={(e) => {
-              e.stopPropagation();
-              engineRef.current?.refillWeapon(id);
-            }}
-            className={`absolute top-0 right-0 z-20 rounded-bl-lg border-l-2 border-b-2 border-[#2B1810] px-1 text-[8px] font-black leading-[13px] ${
-              canRefill ? 'bg-[#4ADE80] text-[#14532D]' : 'bg-[#FCA5A5] text-[#7F1D1D]'
-            }`}
-          >
-            +{refill}
-          </span>
-        )}
       </button>
     );
   };
@@ -333,7 +277,7 @@ export function App() {
         disabled={!canAfford && !selected}
         onClick={() => engineRef.current?.selectTrapToBuild(id)}
         title={`${t.name} — ${t.cost} coins${TRAP_HOTKEYS[id] ? ` (${TRAP_HOTKEYS[id]})` : ''}\n${t.tag}`}
-        className={`relative shrink-0 flex flex-col items-center justify-center rounded-2xl border-[2.5px] border-[#2B1810] w-[54px] h-[60px] sm:w-[64px] sm:h-[68px] transition-transform ${
+        className={`relative shrink-0 flex flex-col items-center justify-center rounded-2xl border-[2.5px] border-[#2B1810] w-[54px] h-[60px] sm:w-[64px] sm:h-[68px] short:w-[48px] short:h-[52px] transition-transform ${
           selected
             ? 'bg-[#4ADE80] -translate-y-1 shadow-[0_4px_0_#2B1810] ring-2 ring-[#15803D] cursor-pointer'
             : canAfford
@@ -389,7 +333,7 @@ export function App() {
         disabled={!ready}
         onClick={() => engineRef.current?.activateDome()}
         title="Glass Dome (Space)"
-        className={`relative shrink-0 flex flex-col items-center justify-center rounded-2xl border-[2.5px] border-[#2B1810] w-[50px] h-[56px] sm:w-[62px] sm:h-[64px] overflow-hidden ${
+        className={`relative shrink-0 flex flex-col items-center justify-center rounded-2xl border-[2.5px] border-[#2B1810] w-[50px] h-[56px] sm:w-[62px] sm:h-[64px] short:w-[46px] short:h-[50px] overflow-hidden ${
           hud.domeActive
             ? 'bg-[#38BDF8] shadow-[0_4px_0_#2B1810]'
             : ready
@@ -470,10 +414,10 @@ export function App() {
       {hud && (hud.phase === 'playing' || hud.phase === 'paused') && (
         <>
           {/* Top bar */}
-          <div className="pointer-events-none fixed top-0 inset-x-0 z-20 safe-top px-2.5 sm:px-4 pt-2 flex items-start justify-between gap-2">
-            {/* Left: Stage/Wave + Cake Freshness */}
-            <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
-              <div className="sticker-pill rounded-2xl px-2.5 sm:px-3.5 py-1.5 flex items-center gap-1.5 font-display text-xs sm:text-sm font-bold">
+          <div className="pointer-events-none fixed top-0 inset-x-0 z-20 safe-top pt-2 flex flex-wrap items-start justify-between gap-x-2 gap-y-0">
+            {/* Left: Stage/Wave + Cake Freshness (phones: stage pill sits left of coins, health bar wraps below) */}
+            <div className="contents sm:flex sm:flex-wrap sm:items-center sm:gap-2 short:flex short:items-center short:gap-2">
+              <div className="order-1 sticker-pill rounded-2xl px-2.5 sm:px-3.5 py-1.5 flex items-center gap-1.5 font-display text-xs sm:text-sm font-bold">
                 <span className="text-[#FF4D6D]">
                   {hud.endless ? 'ENDLESS' : `LV.${hud.levelId}`}
                 </span>
@@ -496,9 +440,9 @@ export function App() {
                 )}
               </div>
 
-              <div className="sticker-pill rounded-2xl px-2 sm:px-3 py-1 flex items-center gap-1.5 sm:gap-2">
+              <div className="order-4 mt-1.5 sm:mt-0 short:mt-0 sticker-pill rounded-2xl px-2 sm:px-3 py-1 flex items-center gap-1.5 sm:gap-2">
                 <MoodFaceIcon mood={hud.worstMood} className="w-6 h-6 sm:w-7 sm:h-7 shrink-0" />
-                <div className="w-16 sm:w-24 h-3 rounded-full bg-[#2B1810]/15 border-2 border-[#2B1810] overflow-hidden">
+                <div className="w-20 sm:w-24 h-3 rounded-full bg-[#2B1810]/15 border-2 border-[#2B1810] overflow-hidden">
                   <div
                     className="h-full transition-all duration-150"
                     style={{
@@ -515,7 +459,7 @@ export function App() {
             </div>
 
             {/* Right: Match Coins + Sound + Pause */}
-            <div className="pointer-events-auto flex items-center gap-1.5 sm:gap-2">
+            <div className="order-2 pointer-events-auto flex items-center gap-1.5 sm:gap-2">
               <div className="sticker-pill rounded-2xl px-2.5 sm:px-3.5 py-1.5 flex items-center gap-1.5 font-display text-sm sm:text-lg font-bold">
                 <CoinIcon className="w-5 h-5 sm:w-6 sm:h-6" />
                 <span>{hud.coins}</span>
@@ -535,10 +479,11 @@ export function App() {
                 <Pause className="w-4 h-4 sm:w-5 sm:h-5 fill-current" />
               </button>
             </div>
+            <div className="order-3 basis-full h-0 sm:hidden short:hidden" aria-hidden />
           </div>
 
           {/* Top-center dynamic slot: Boss HP / Prep Fight button / Combo */}
-          <div className="pointer-events-none fixed top-[96px] sm:top-3 left-1/2 -translate-x-1/2 z-20 flex flex-col items-center gap-1.5 w-[90vw] max-w-xs sm:max-w-sm">
+          <div className="pointer-events-none fixed top-[92px] sm:top-[58px] xl:top-3 short:top-[50px] left-1/2 -translate-x-1/2 z-20 flex flex-col items-center gap-1.5 w-[94vw] max-w-xs sm:max-w-sm">
             {hud.boss && (
               <div className="w-full rounded-2xl px-3.5 py-1.5 bg-[#2B1810]/95 border-[2.5px] border-[#FFD166] shadow-[0_4px_0_#1A0E09] text-[#FFF9EE]">
                 <div className="flex items-center justify-between font-display text-xs font-bold mb-1">
@@ -569,7 +514,7 @@ export function App() {
                     ⚠ {hud.boss.move}
                   </div>
                 ) : hud.boss.style ? (
-                  <div className="mt-1 text-center text-[10px] font-extrabold leading-tight text-[#FFE7B0]/90">
+                  <div className="mt-1 text-center text-[10px] font-extrabold leading-tight text-[#FFE7B0]/90 short:hidden">
                     {hud.boss.enraged && <span className="text-[#FF4D6D]">ENRAGED! </span>}
                     {hud.boss.style} <span className="text-[#86EFAC]">TIP: {hud.boss.tip}</span>
                   </div>
@@ -578,7 +523,7 @@ export function App() {
             )}
 
             {(hud.silenced > 0 || hud.windy > 0) && (
-              <div className="flex items-center gap-1.5">
+              <div className="flex flex-wrap items-center justify-center gap-1.5">
                 {hud.silenced > 0 && (
                   <span className="rounded-full border-2 border-[#2B1810] bg-[#C084FC] px-2.5 py-0.5 font-display text-[11px] font-bold text-[#2B1810]">
                     🔇 WEAPONS SILENT {hud.silenced.toFixed(1)}s
@@ -593,7 +538,7 @@ export function App() {
             )}
 
             {hud.inPrep && (
-              <div className="pointer-events-auto flex items-center gap-2 mt-0.5">
+              <div className="pointer-events-auto flex flex-wrap items-center justify-center gap-2 mt-0.5">
                 <button
                   onClick={() => engineRef.current?.triggerNextWaveEarly()}
                   className="sticker-btn-sm animate-pulse-soft flex items-center gap-2 rounded-full bg-[#22C55E] px-4 sm:px-5 py-1.5 sm:py-2 font-display text-sm sm:text-base font-bold text-[#FFF9EE]"
@@ -641,10 +586,10 @@ export function App() {
           {hud.banner && (
             <div
               key={hud.banner.id}
-              className="pointer-events-none fixed left-1/2 top-[24%] z-20 animate-banner text-center whitespace-nowrap"
+              className="pointer-events-none fixed left-1/2 top-[26%] short:top-[34%] z-20 animate-banner text-center w-max max-w-[94vw]"
             >
               <div
-                className={`font-display text-3xl sm:text-5xl font-bold text-stroke-dark ${
+                className={`font-display text-[1.65rem] min-[400px]:text-3xl sm:text-5xl short:!text-3xl font-bold text-stroke-dark ${
                   hud.banner.tone === 'boss'
                     ? 'text-[#FF4D6D]'
                     : hud.banner.tone === 'rush'
@@ -667,10 +612,13 @@ export function App() {
           {/* Floating Selected Trap Upgrade / Sell Pill */}
           {hud.selectedTrap && (
             <div
-              className="fixed z-25 -translate-x-1/2 -translate-y-full pointer-events-auto"
-              style={{ left: hud.selectedTrap.screenX, top: hud.selectedTrap.screenY }}
+              className="fixed z-25 -translate-x-1/2 -translate-y-full pointer-events-auto max-w-[96vw]"
+              style={{
+                left: `clamp(min(150px, 48vw), ${hud.selectedTrap.screenX}px, calc(100vw - min(150px, 48vw)))`,
+                top: `max(${hud.selectedTrap.screenY}px, 120px)`,
+              }}
             >
-              <div className="sticker-panel rounded-2xl p-2 flex items-center gap-1.5 animate-pop-in">
+              <div className="sticker-panel rounded-2xl p-1.5 sm:p-2 flex flex-wrap items-center justify-center gap-1.5 animate-pop-in">
                 <div className="px-1.5 text-left">
                   <div className="font-display text-xs font-bold leading-tight whitespace-nowrap">
                     {hud.selectedTrap.name}
@@ -739,7 +687,7 @@ export function App() {
 
           {/* Active table effect chips */}
           {isPlaying && (
-            <div className="pointer-events-none fixed left-2.5 sm:left-4 top-[56px] sm:top-[62px] z-20 flex flex-col gap-1">
+            <div className="pointer-events-none fixed right-2.5 sm:right-4 top-[52px] sm:top-[58px] short:top-[46px] z-20 flex flex-col items-end gap-1">
               {Object.entries(hud.activeFx)
                 .filter(([, v]) => v > 0)
                 .map(([k, v]) => (
@@ -755,10 +703,10 @@ export function App() {
           )}
 
           {/* Bottom Dock: two separate tabs — WEAPONS and TRAPS (+ Dome gadget) */}
-          <div className="pointer-events-none fixed bottom-0 inset-x-0 z-20 safe-bottom px-2 sm:px-4 pb-2 flex flex-col items-center gap-1.5">
+          <div className="pointer-events-none fixed bottom-0 inset-x-0 z-20 safe-bottom pb-2 flex flex-col items-center gap-1.5 short:gap-1">
             {/* Subtle 1-line contextual hint */}
             {hud.hint && (
-              <div className="rounded-full bg-[#2B1810]/85 text-[#FFF9EE] font-display text-xs font-bold px-3.5 py-1 tracking-wide shadow-md">
+              <div className="max-w-[94vw] text-center rounded-2xl bg-[#2B1810]/85 text-[#FFF9EE] font-display text-[11px] sm:text-xs font-bold px-3.5 py-1 tracking-wide shadow-md short:hidden">
                 {hud.hint}
               </div>
             )}
@@ -799,7 +747,7 @@ export function App() {
             </div>
 
             {/* Tool belt for the selected tab only */}
-            <div className="pointer-events-auto max-w-[97vw] sticker-pill rounded-3xl pl-1 pr-1 pt-3 pb-2.5 flex items-center gap-1">
+            <div className="pointer-events-auto max-w-full sticker-pill rounded-3xl pl-1 pr-1 pt-3 pb-2.5 short:pt-2.5 short:pb-1.5 flex items-center gap-1">
               <button
                 aria-label="Scroll tools left"
                 onClick={() => scrollDock(-1)}
@@ -830,7 +778,7 @@ export function App() {
                         disabled={hud.coins < hud.repairAllCost}
                         onClick={() => engineRef.current?.repairAllTraps()}
                         title="Repair every damaged trap"
-                        className="sticker-btn-sm shrink-0 flex flex-col items-center justify-center rounded-2xl bg-[#BAE6FD] w-[54px] h-[60px] sm:w-[64px] sm:h-[68px] font-display text-[#0C4A6E]"
+                        className="sticker-btn-sm shrink-0 flex flex-col items-center justify-center rounded-2xl bg-[#BAE6FD] w-[54px] h-[60px] sm:w-[64px] sm:h-[68px] short:w-[48px] short:h-[52px] font-display text-[#0C4A6E]"
                       >
                         <Wrench className="w-5 h-5" />
                         <span className="text-[9px] font-bold leading-none mt-0.5">FIX ALL</span>

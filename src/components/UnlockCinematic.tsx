@@ -150,9 +150,9 @@ export const UnlockCinematic: React.FC<Props> = ({ tool, stageCleared, onDone })
 
       {/* Main stage */}
       {revealed && (
-        <div className="relative w-full max-w-md px-4 flex flex-col items-center text-center">
+        <div className="relative w-full max-w-md short:max-w-3xl px-4 flex flex-col short:flex-row items-center text-center short:text-left short:gap-5">
           {/* Icon + sunburst */}
-          <div className="relative w-52 h-52 sm:w-64 sm:h-64 flex items-center justify-center">
+          <div className="relative shrink-0 w-52 h-52 sm:w-64 sm:h-64 compact:w-40 compact:h-40 short:w-36 short:h-36 flex items-center justify-center">
             <div
               className="cine-spin absolute left-1/2 top-1/2 w-[190%] h-[190%] rounded-full pointer-events-none"
               style={{
@@ -176,7 +176,7 @@ export const UnlockCinematic: React.FC<Props> = ({ tool, stageCleared, onDone })
             {[0, 0.18, 0.36].map((d, i) => (
               <span
                 key={i}
-                className="cine-ring absolute left-1/2 top-1/2 w-40 h-40 rounded-full pointer-events-none"
+                className="cine-ring absolute left-1/2 top-1/2 w-28 h-28 sm:w-40 sm:h-40 rounded-full pointer-events-none"
                 style={{ borderStyle: 'solid', borderColor: i === 1 ? '#FDE047' : meta.accent, animationDelay: `${d}s` }}
               />
             ))}
@@ -205,15 +205,16 @@ export const UnlockCinematic: React.FC<Props> = ({ tool, stageCleared, onDone })
             <div className="cine-icon-in relative z-10">
               <div className="cine-icon-float">
                 <div
-                  className="cine-glow w-36 h-36 sm:w-44 sm:h-44 rounded-[2.2rem] bg-[#FFF9EE] flex items-center justify-center"
+                  className="cine-glow w-36 h-36 sm:w-44 sm:h-44 compact:w-28 compact:h-28 short:w-24 short:h-24 rounded-[2.2rem] bg-[#FFF9EE] flex items-center justify-center"
                   style={{ ['--glow' as string]: glow, border: '4px solid #2B1810' }}
                 >
-                  <ToolIcon id={tool} className="w-28 h-28 sm:w-36 sm:h-36 drop-shadow-[0_4px_0_rgba(43,24,16,0.25)]" />
+                  <ToolIcon id={tool} className="w-28 h-28 sm:w-36 sm:h-36 compact:w-20 compact:h-20 short:w-16 short:h-16 drop-shadow-[0_4px_0_rgba(43,24,16,0.25)]" />
                 </div>
               </div>
             </div>
           </div>
 
+          <div className="flex flex-col items-center short:items-start min-w-0 w-full short:flex-1">
           {/* Ribbon */}
           <div
             className="mt-2 inline-flex items-center gap-1.5 rounded-full border-[3px] border-[#2B1810] px-4 py-1 font-display text-xs sm:text-sm font-bold text-[#FFF9EE] shadow-[0_3px_0_#2B1810] transition-all duration-500"
@@ -235,7 +236,7 @@ export const UnlockCinematic: React.FC<Props> = ({ tool, stageCleared, onDone })
 
           {/* Name – letter by letter */}
           <h2
-            className="mt-2 font-display text-4xl sm:text-5xl font-bold text-[#FFF9EE] leading-tight flex flex-wrap justify-center"
+            className="mt-2 short:mt-1 font-display text-3xl min-[400px]:text-4xl sm:text-5xl compact:text-3xl sm:compact:text-4xl font-bold text-[#FFF9EE] leading-tight flex flex-wrap justify-center short:justify-start"
             style={{ WebkitTextStroke: '7px #2B1810', paintOrder: 'stroke fill', filter: `drop-shadow(0 0 18px ${meta.color})` }}
           >
             {meta.name.split('').map((ch, i) => (
@@ -264,10 +265,10 @@ export const UnlockCinematic: React.FC<Props> = ({ tool, stageCleared, onDone })
 
           {/* Intro + stats */}
           <div
-            className="mt-3 w-full rounded-2xl border-[3px] border-[#2B1810] bg-[#FFF9EE] p-3 text-left shadow-[0_5px_0_#2B1810] transition-all duration-700"
+            className="mt-3 short:mt-2 w-full rounded-2xl border-[3px] border-[#2B1810] bg-[#FFF9EE] p-3 short:p-2 text-left shadow-[0_5px_0_#2B1810] transition-all duration-700"
             style={{ opacity: stage >= 3 ? 1 : 0, transform: stage >= 3 ? 'translateY(0)' : 'translateY(30px)' }}
           >
-            <div className="text-[13px] sm:text-sm font-extrabold leading-snug text-[#4A2E1B]">{meta.tag}</div>
+            <div className="text-[12px] sm:text-sm font-extrabold leading-snug text-[#4A2E1B]">{meta.tag}</div>
             <div className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1.5">
               {stats.map((s, i) => (
                 <div key={s.label}>
@@ -287,7 +288,7 @@ export const UnlockCinematic: React.FC<Props> = ({ tool, stageCleared, onDone })
                 </div>
               ))}
             </div>
-            <div className="mt-2 rounded-lg bg-[#FEF3C7] border-2 border-[#2B1810]/40 px-2 py-1 text-[11px] font-bold text-[#7C4A12] leading-snug">
+            <div className="mt-2 short:hidden rounded-lg bg-[#FEF3C7] border-2 border-[#2B1810]/40 px-2 py-1 text-[11px] font-bold text-[#7C4A12] leading-snug">
               💡 {howTo(meta.category, tool)}
             </div>
           </div>
@@ -299,7 +300,7 @@ export const UnlockCinematic: React.FC<Props> = ({ tool, stageCleared, onDone })
               sound.playUi();
               onDone();
             }}
-            className={`sticker-btn mt-4 flex items-center justify-center gap-1.5 rounded-2xl bg-[#22C55E] px-8 py-3 font-display text-lg font-bold text-[#FFF9EE] transition-opacity duration-500 ${
+            className={`sticker-btn mt-4 compact:mt-3 short:mt-2 flex items-center justify-center gap-1.5 rounded-2xl bg-[#22C55E] px-8 py-3 short:py-2 font-display text-lg font-bold text-[#FFF9EE] transition-opacity duration-500 ${
               stage >= 4 ? 'opacity-100 cine-btn' : 'opacity-0 pointer-events-none'
             }`}
           >
@@ -309,6 +310,7 @@ export const UnlockCinematic: React.FC<Props> = ({ tool, stageCleared, onDone })
           {stage < 4 && stage >= 2 && (
             <div className="mt-3 text-[10px] font-bold tracking-widest text-[#FFF9EE]/50">TAP TO SKIP</div>
           )}
+          </div>
         </div>
       )}
     </div>

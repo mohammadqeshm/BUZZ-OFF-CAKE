@@ -1,5 +1,10 @@
 @import "tailwindcss";
 
+/* Height-based breakpoints so landscape phones / short windows get compact layouts.
+   (`compact` first, `short` second so `short:` always wins when both match.) */
+@custom-variant compact (@media (max-height: 700px));
+@custom-variant short (@media (max-height: 520px));
+
 @layer base {
   html,
   body,
@@ -235,9 +240,19 @@
 
 .safe-top {
   padding-top: max(0.5rem, env(safe-area-inset-top));
+  padding-left: max(0.625rem, env(safe-area-inset-left));
+  padding-right: max(0.625rem, env(safe-area-inset-right));
+}
+@media (min-width: 640px) {
+  .safe-top {
+    padding-left: max(1rem, env(safe-area-inset-left));
+    padding-right: max(1rem, env(safe-area-inset-right));
+  }
 }
 .safe-bottom {
   padding-bottom: max(0.55rem, env(safe-area-inset-bottom));
+  padding-left: max(0.5rem, env(safe-area-inset-left));
+  padding-right: max(0.5rem, env(safe-area-inset-right));
 }
 
 /* ======================================================================
