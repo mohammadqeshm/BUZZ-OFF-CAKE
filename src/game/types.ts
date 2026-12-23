@@ -362,6 +362,7 @@ export interface LevelConfig {
   name: string;
   subtitle: string;
   theme: LevelTheme;
+  /** Legacy data: the single-wallet economy (see ECONOMY in config.ts) no longer reads startCoins / clearCash. */
   startCoins: number;
   clearCash: number;
   unlockTool?: ToolId;
@@ -497,11 +498,20 @@ export interface LevelResult {
   treatsTotal: number;
   kills: number;
   maxCombo: number;
+  /** Coins squashed bugs paid during the stage (already in the wallet, shown on the receipt). */
   cashFromKills: number;
+  /** Coins from the golden bug jackpot (already in the wallet). */
+  cashFromGolden: number;
+  /** Coins from wave-clear payouts and early-start rushes (already in the wallet). */
+  cashFromWaves: number;
   cashFromFreshness: number;
-  cashFromLeftover: number;
   cashFromBonus: number;
+  /** Gross coins earned in this stage (what the "double coins" reward ad doubles). */
   totalCashEarned: number;
+  goldenCaught: boolean;
+  goldenSeen: boolean;
+  /** Wallet right after the stage ended. */
+  walletAfter: number;
   newlyUnlocked: ToolId | null;
   unlockedEndless: boolean;
   timeUp: boolean;

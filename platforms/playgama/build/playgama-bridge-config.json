@@ -1,0 +1,14 @@
+{
+  "advertisement": {
+    "minimumDelayBetweenInterstitial": 60,
+    "interstitial": {
+      "placementFallback": "level_end",
+      "placements": [{ "id": "level_end" }]
+    },
+    "rewarded": {
+      "preloadOnStart": "double_coins",
+      "placementFallback": "double_coins",
+      "placements": [{ "id": "double_coins" }]
+    }
+  }
+}

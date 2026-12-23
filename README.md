@@ -7,6 +7,14 @@ BUZZ OFF CAKE (a.k.a. *BUZZ OFF! — Cake Guard*) is a colourful 3D tower-defens
 
 ## 🆕 Latest changes
 
+- **ONE wallet** – the separate "table coins" are gone. Everything (traps, upgrades, repairs, Glass Dome, the Bakery Shop) is paid from the same wallet (`SaveData.bankCash`, shown with the same coin icon on the title screen, in the HUD and in the shop). A new player starts with 100 coins, and if the wallet is low a stage tops it up to a small *safety purse* (so nobody soft-locks; the *Seed Capital* empire upgrade raises it). All numbers live in the `ECONOMY` block of `src/game/config.ts` (`killBudget`, `goldenJackpot`, `clearBonus`, `wavePayout`, `safetyPurse`). Income is ~4-6x lower than before: regular bugs pay very little (a whole stage pays about `120 + 40 × stage` coins in bounties), waves pay a flat stage-scaled amount (Bakery Bank makes it bigger; the old compounding interest is gone), the stage-clear bonus is `50 + 20 × stage`. A full campaign earns roughly 60-65% of what the shop sells.
+- **Golden Disco Scarab** – every campaign stage sends it through **at least once** (random wave, random moment, never on the boss wave when avoidable; Endless Frenzy: every second wave). It is a fast flyer that zig-zags, jukes sideways and bolts when you swing near it or hit it. Miss it and it flies away for good. Squash it and it bursts into a gold fountain (rings, confetti, coin shower, party horn) and pays a big jackpot (`goldenJackpot(stage)` ≈ 40% of a whole stage's kill money). Every player weapon can hit it; traps never touch it.
+- **Double your coins** – the result screen has an animated, attention-grabbing button that pays the stage's earnings a second time after a rewarded ad. On the plain web build it shows a 3-second DEMO ad; on the Playgama build it uses the real Playgama rewarded ad (the reward is granted only on the `rewarded` state).
+- **Trap gauges** – traps now age faster (3.2/s while a wave runs) and tier / shop upgrades add much less durability, so a trap planted once can never last the whole stage; repairing costs 55% of a pro-rated price (cheaper than rebuying).
+- **Turbo Fan fixed** – wind now pushes a bug back at 42-60% of its *own* walking speed (plus a sideways nudge). Bugs are slowed down a lot and shoved off course, but they always keep creeping towards the cake instead of hovering pinned in place.
+- **No accidental trap menu** – the repair / upgrade / sell pill only opens on a calm tap: never while a bug is near the finger and never in the middle of a swatting spree (1.3 s after your last swing while bugs are alive). The tap radius is smaller too.
+- **Release hardening** – removed two dead files (`PowerIcons.tsx`, `powers.ts`) that broke `tsc`; the wallet is persisted every few seconds, on pause and on page hide; airborne coins are never lost when a stage ends; golden-bug waves can no longer end before the scarab has appeared.
+- **Playgama package** – `platforms/playgama/` contains a ready-to-upload build (`buzz-off-cake-playgama.zip`) using the latest Playgama Bridge SDK v2 (see `platforms/playgama/README.md`). Rebuild with `node platforms/playgama/build.mjs`.
 - **Release hardening** – `npm run build` now type-checks first (`tsc --noEmit && vite build`); the dead Powers files were removed; a global error boundary, a WebGL support check (friendly "your browser can't show 3D" screen) and GPU-context-loss recovery replace the old blank-page failure modes.
 - **Endless Frenzy is playable** – unlocked by beating the final stage (30). It has its own card at the bottom of the **LEVELS** screen (shows your best wave), a button on the title screen, and an **ENDLESS FRENZY** button on the stage-30 victory screen.
 - **100% self-contained** – fonts (Fredoka, Nunito) are bundled via `@fontsource`, the favicon is inlined, and nothing is fetched from a CDN or third-party server. Added `manifest.webmanifest`, icons, description, Open Graph and Twitter-card tags.
@@ -29,7 +37,7 @@ BUZZ OFF CAKE (a.k.a. *BUZZ OFF! — Cake Guard*) is a colourful 3D tower-defens
 - **20 hand-drawn gear icons** matching the original sticker style, and every new tool has a distinct job: Syrup Pit = +50% damage debuff, Flambé = periodic FLARE, Fogger = % max-HP boss killer, Sugar Vortex = SUPERNOVA collapse, Poison Cake = contagious poison, and so on. Later gear hits much harder.
 - **A new weapon or trap after EVERY stage** – clearing each of the 30 stages adds one more, more special tool to the bottom tool belt (scrollable with touch, mouse wheel or arrows). The old Powers system has been removed.
 - **Party clock & stale cakes** – every stage has a time limit (shown next to the wave counter); when it runs out the cakes are lost. Cakes also slowly go stale while a wave is running (twice as fast in the final 20% of the clock), so stages and Endless Frenzy can never drag on forever. Finishing early pays a speed bonus.
-- **Bakery shop & Empire upgrades** – spend the cash you earn on permanent upgrades.
+- **Bakery shop & Empire upgrades** – spend your wallet on permanent upgrades (same coins you use for traps).
 - **Combos & Sugar Rush fever**, golden bonus bugs, star ratings (1-3 ★ per stage). Stars are based on the *pooled* health of all cakes (sum of HP = 100%): **3★ needs over 95%**, 2★ from 60%. **The moment any single cake is eaten, the game stops and you lose the stage.**
 - Expressive cakes whose faces react to the danger around them 😰
 - Touch-friendly controls, procedural audio and auto-saving progress (localStorage).
@@ -193,7 +201,7 @@ The level-select screen, star counter, "Next stage" flow and Endless unlock (aft
 
 ## 💾 Save data
 
-Progress is stored in `localStorage` under the key `buzz_off_cake_guard_save_v1`. Saves from the older 10- and 15-stage versions are migrated automatically.
+Progress is stored in `localStorage` (Playgama build: Bridge storage) under the key `buzz_off_cake_guard_save_v1`. Saves from the older 10- and 15-stage versions are migrated automatically.
 
 ## 📜 License
 

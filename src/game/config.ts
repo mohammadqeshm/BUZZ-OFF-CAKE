@@ -30,6 +30,56 @@ export const EMPIRE_ORDER: EmpireUpgradeId[] = [
   'sugarRush',
 ];
 
+
+// ───────────────────────── ECONOMY (ONE wallet for the whole game) ─────────────────────────
+// Everything is paid from / into the same wallet (`SaveData.bankCash`): traps, upgrades, repairs, the
+// Glass Dome, the Bakery Shop... and every squashed bug, wave and stage pays into it. There is no
+// second "table coin" any more. Numbers are tuned so that a full campaign earns roughly 55-60% of what
+// the shop sells, so choices matter, while the in-match trap upkeep stays comfortably affordable.
+
+/** Wallet a brand-new player starts with. */
+export const START_WALLET = 100;
+/** Seed Capital raises the safety purse by this much per level. */
+export const SEED_CAPITAL_STEP = 30;
+
+/** The stage number used for scaling (Endless Frenzy grows with its wave number, capped at 30). */
+export function econStage(l: LevelConfig, waveNum = 1): number {
+  return l.endless ? Math.min(30, 8 + Math.floor(waveNum * 0.8)) : l.id;
+}
+
+/** Safety purse: when a stage starts with less than this in the wallet it is topped up (so you can never soft-lock). */
+export function safetyPurse(l: LevelConfig, seedLvl: number): number {
+  return Math.round(55 + econStage(l) * 6) + seedLvl * SEED_CAPITAL_STEP;
+}
+
+/** Base coins ALL regular kills of a campaign stage pay out together (before combo / rush bonuses). */
+export function killBudget(stage: number): number {
+  return 120 + stage * 40;
+}
+
+/** Coins the guaranteed Golden Disco Scarab pays when you manage to squash it. */
+export function goldenJackpot(stage: number): number {
+  return Math.round(killBudget(stage) * 0.4);
+}
+
+/** Stage-clear bonus (first clear pays in full, replays pay 55%). */
+export function clearBonus(stage: number): number {
+  return 50 + stage * 20;
+}
+
+/** Coins paid every time a wave is cleared. Bakery Bank (empire upgrade) makes it bigger. */
+export function wavePayout(stage: number, bankLvl: number): number {
+  return Math.round((5 + stage * 1.3) * (1 + bankLvl * 0.2));
+}
+
+/** Sum of the plain reward values of everything a wave spawns (used to normalise kill payouts). */
+export function waveRewardSum(w: WaveDef): number {
+  let sum = 0;
+  for (const g of w.groups) sum += BUGS[g.kind].reward * g.count;
+  if (w.boss) sum += w.boss.reward;
+  return sum;
+}
+
 export const WEAPONS: Record<WeaponId, WeaponDef> = {
   ...NEW_WEAPONS,
   swatter: {
@@ -120,7 +170,7 @@ export const WEAPONS: Record<WeaponId, WeaponDef> = {
     id: 'golden',
     name: 'Golden Swatter',
     shortName: 'Golden',
-    tag: 'Royal slap! Huge AoE, armor pierce & 2x coins!',
+    tag: 'Royal slap! Huge AoE, armor pierce & +25% coins!',
     unlockAfterLevel: 10,
     color: '#FFB703',
     accent: '#FFF6CC',
@@ -259,20 +309,20 @@ export const EMPIRE_UPGRADES: Record<EmpireUpgradeId, EmpireUpgradeDef> = {
   richStart: {
     id: 'richStart',
     name: 'Seed Capital',
-    tag: 'Start every stage with extra table coins.',
+    tag: 'Bigger safety purse: if your wallet is low, every stage tops it up to a higher minimum.',
     color: '#FFB703',
     maxLvl: 5,
     costs: [60, 120, 210, 340, 520],
-    formatValue: (l) => `+${l * 25} start coins`,
+    formatValue: (l) => `+${l * SEED_CAPITAL_STEP} min. purse`,
   },
   interest: {
     id: 'interest',
     name: 'Bakery Bank',
-    tag: 'Earn compound interest on saved coins each wave!',
+    tag: 'Bigger coin payout every time you clear a wave.',
     color: '#10B981',
     maxLvl: 5,
     costs: [75, 145, 250, 390, 580],
-    formatValue: (l) => `${8 + l * 4}% / wave`,
+    formatValue: (l) => `+${l * 20}% wave payout`,
   },
   bounty: {
     id: 'bounty',
@@ -281,7 +331,7 @@ export const EMPIRE_UPGRADES: Record<EmpireUpgradeId, EmpireUpgradeDef> = {
     color: '#F59E0B',
     maxLvl: 5,
     costs: [80, 155, 265, 410, 620],
-    formatValue: (l) => `+${l * 15}% loot`,
+    formatValue: (l) => `+${l * 10}% loot`,
   },
   frosting: {
     id: 'frosting',
@@ -295,7 +345,7 @@ export const EMPIRE_UPGRADES: Record<EmpireUpgradeId, EmpireUpgradeDef> = {
   sugarRush: {
     id: 'sugarRush',
     name: 'Sugar Rush',
-    tag: 'Longer combo window & spicier 2x Fever mode!',
+    tag: 'Longer combo window & spicier +50% coin Fever mode!',
     color: '#A855F7',
     maxLvl: 5,
     costs: [85, 160, 270, 420, 600],
@@ -517,11 +567,11 @@ export const BUGS: Record<BugKind, BugDef> = {
     kind: 'golden',
     name: 'Disco Scarab',
     flying: true,
-    hp: 36,
-    speed: 3.1,
+    hp: 30,
+    speed: 4.6,
     biteDamage: 0,
     biteInterval: 99,
-    reward: 55,
+    reward: 55, // legacy value - the real jackpot is goldenJackpot(stage) in the ECONOMY section
     armor: 0,
     radius: 0.56,
     scale: 1.12,
@@ -2848,7 +2898,7 @@ export function createDefaultSave(): SaveData {
     endlessUnlocked: false,
     endlessBestWave: 0,
     stars: {},
-    bankCash: 0,
+    bankCash: START_WALLET,
     totalKills: 0,
     weaponLvls: Object.fromEntries(WEAPON_ORDER.map((id) => [id, 1])) as SaveData['weaponLvls'],
     trapLvls: Object.fromEntries(TRAP_ORDER.map((id) => [id, 1])) as SaveData['trapLvls'],

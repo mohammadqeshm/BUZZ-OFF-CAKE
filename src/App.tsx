@@ -79,6 +79,14 @@ export function App() {
   const [tutStep, setTutStep] = useState<TutorialStep>(() => tutorialInitialStep(platformBridge.loadSave()));
   const tutorialActive = tutStep !== 'done';
   const dockRef = useRef<HTMLDivElement | null>(null);
+  // Rewarded "double your coins" ad + interstitial breaks
+  const [doubled, setDoubled] = useState(false);
+  const [adBusy, setAdBusy] = useState(false);
+  const [demoAd, setDemoAd] = useState<{ left: number } | null>(null);
+  const saveRef = useRef(save);
+  saveRef.current = save;
+  const doubledRef = useRef(false);
+  const readySent = useRef(false);
   const [dockScroll, setDockScroll] = useState({ left: false, right: false });
 
   const updateDockScroll = useCallback(() => {
@@ -110,6 +118,8 @@ export function App() {
       engine = new BuzzOffEngine(mountRef.current, fxRef.current, initial, {
         onHud: (snap) => setHud(snap),
         onResult: (res, updatedSave) => {
+          doubledRef.current = false;
+          setDoubled(false);
           setResult(res);
           setSave(updatedSave);
           setShowUnlock(!!res.victory && !!res.newlyUnlocked);
@@ -130,6 +140,71 @@ export function App() {
       engineRef.current = null;
     };
   }, []);
+
+  // Platform (Playgama) pause / audio requests: ads, tab switches and system pauses all arrive here
+  useEffect(() => {
+    const applyAudio = () => sound.setHidden(document.hidden || !platformBridge.isAudioEnabled());
+    applyAudio();
+    const offPause = platformBridge.onPause((paused) => {
+      if (paused) engineRef.current?.setPaused(true);
+      sound.setHidden(paused || document.hidden || !platformBridge.isAudioEnabled());
+    });
+    const offAudio = platformBridge.onAudio(() => applyAudio());
+    return () => {
+      offPause();
+      offAudio();
+    };
+  }, []);
+
+  // The first playable frame is on screen
+  useEffect(() => {
+    if (hud && !readySent.current) {
+      readySent.current = true;
+      platformBridge.gameReady();
+    }
+  }, [hud]);
+
+  /** Placeholder ad break used when no ad network is attached (plain web build). */
+  const runDemoAd = () =>
+    new Promise<'rewarded'>((resolve) => {
+      let left = 3;
+      setDemoAd({ left });
+      const iv = window.setInterval(() => {
+        left -= 1;
+        if (left <= 0) {
+          window.clearInterval(iv);
+          setDemoAd(null);
+          resolve('rewarded');
+        } else {
+          setDemoAd({ left });
+        }
+      }, 1000);
+    });
+
+  /** Rewarded ad -> the stage's earnings are paid out a second time. Granted ONLY after the ad was really watched. */
+  const doubleCoins = async () => {
+    if (!result || doubledRef.current || adBusy) return;
+    sound.unlock();
+    setAdBusy(true);
+    const outcome = platformBridge.adMode === 'sdk' ? await platformBridge.showRewarded('double_coins') : await runDemoAd();
+    setAdBusy(false);
+    if (outcome !== 'rewarded' || doubledRef.current) return;
+    doubledRef.current = true;
+    setDoubled(true);
+    sound.playCashRegister();
+    const cur = saveRef.current;
+    commitSave({ ...cur, bankCash: cur.bankCash + result.totalCashEarned });
+  };
+
+  /** Interstitial ad at a natural pause (leaving the result screen). Never during the tutorial or gameplay. */
+  const withBreak = async (action: () => void) => {
+    if (platformBridge.adMode === 'sdk' && tutStep === 'done' && !adBusy) {
+      setAdBusy(true);
+      await platformBridge.showInterstitial('level_end');
+      setAdBusy(false);
+    }
+    action();
+  };
 
   // Shop purchase handlers
   const buyWeapon = (id: WeaponId) => {
@@ -198,6 +273,8 @@ export function App() {
   };
 
   const startLevel = (id: number) => {
+    doubledRef.current = false;
+    setDoubled(false);
     setResult(null);
     setShowUnlock(false);
     setModal('none');
@@ -844,6 +921,18 @@ export function App() {
         </>
       )}
 
+      {/* DEMO AD BREAK (plain web build only; the Playgama build shows the platform's real ads) */}
+      {demoAd && (
+        <div className="fixed inset-0 z-[60] flex flex-col items-center justify-center gap-3 bg-black/85 text-[#FFF9EE] font-display">
+          <div className="text-xs font-bold tracking-widest opacity-70">DEMO AD · SPONSORED BREAK</div>
+          <div className="rounded-3xl border-[3px] border-[#FFD166] px-10 py-8 text-center">
+            <div className="text-2xl font-bold text-[#FFD166]">YOUR AD HERE</div>
+            <div className="mt-1 text-sm opacity-80">Real rewarded ads run in the Playgama build</div>
+          </div>
+          <div className="text-lg font-bold">Reward in {demoAd.left}…</div>
+        </div>
+      )}
+
       {/* PAUSE MODAL */}
       {hud?.phase === 'paused' && modal === 'none' && (
         <PauseModal
@@ -870,14 +959,18 @@ export function App() {
         <ResultModal
           result={result}
           save={save}
-          onNext={() => startLevel(result.levelId < LEVELS.length ? result.levelId + 1 : ENDLESS_LEVEL_ID)}
-          onEndless={() => startLevel(ENDLESS_LEVEL_ID)}
-          onRetry={() => startLevel(result.levelId)}
+          onNext={() => void withBreak(() => startLevel(result.levelId < LEVELS.length ? result.levelId + 1 : ENDLESS_LEVEL_ID))}
+          onEndless={() => void withBreak(() => startLevel(ENDLESS_LEVEL_ID))}
+          onRetry={() => void withBreak(() => startLevel(result.levelId))}
           onOpenShop={() => {
             sound.playUi();
             setModal('shop');
           }}
-          onHome={goHome}
+          onHome={() => void withBreak(goHome)}
+          adAvailable={platformBridge.rewardedSupported() && !tutorialActive}
+          adBusy={adBusy}
+          doubled={doubled}
+          onDouble={() => void doubleCoins()}
         />
       )}
 

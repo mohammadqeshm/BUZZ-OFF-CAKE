@@ -27,7 +27,7 @@ import {
 } from '../game/config';
 import { canAffordAnyUpgrade } from '../game/platform';
 import { EmpireUpgradeId, LevelResult, SaveData, TrapId, WeaponId } from '../game/types';
-import { BrandLogo, CashIcon, EmpireIcon, MoodFaceIcon, StarIcon, ToolIcon } from './ToolIcons';
+import { BrandLogo, CoinIcon, EmpireIcon, MoodFaceIcon, StarIcon, ToolIcon } from './ToolIcons';
 
 interface TitleProps {
   save: SaveData;
@@ -48,8 +48,8 @@ export const TitleOverlay: React.FC<TitleProps> = ({ save, onPlay, onPlayEndless
         {save.bankCash > 0 || totalStars > 0 ? (
           <div className="pointer-events-auto flex items-center gap-2">
             <div className="sticker-pill rounded-full px-3 py-1 flex items-center gap-1.5 font-display text-sm font-bold">
-              <CashIcon className="w-5 h-4" />
-              <span>${save.bankCash}</span>
+              <CoinIcon className="w-5 h-5" />
+              <span>{save.bankCash}</span>
             </div>
             <div className="sticker-pill rounded-full px-3 py-1 flex items-center gap-1 font-display text-sm font-bold">
               <StarIcon filled className="w-4 h-4" />
@@ -159,8 +159,8 @@ export const ShopModal: React.FC<ShopProps> = ({
           </div>
           <div className="flex items-center gap-1.5 sm:gap-2.5">
             <div className="flex items-center gap-1.5 rounded-full bg-[#FFF9EE] border-2 border-[#2B1810] px-2 sm:px-3 py-1 font-display text-sm sm:text-base font-bold text-[#15803D]">
-              <CashIcon className="w-5 h-4" />
-              <span>${save.bankCash}</span>
+              <CoinIcon className="w-5 h-5" />
+              <span>{save.bankCash}</span>
             </div>
             <button data-tut="shop-close" onClick={onClose} aria-label="Close" className="sticker-btn-sm rounded-xl bg-[#FFF9EE] p-1.5">
               <X className="w-5 h-5 stroke-[3]" />
@@ -241,7 +241,12 @@ export const ShopModal: React.FC<ShopProps> = ({
                         maxed ? 'bg-[#E5E7EB] text-[#6B7280]' : 'bg-[#22C55E] text-[#FFF9EE]'
                       }`}
                     >
-                      {maxed ? 'MAX' : `$${cost}`}
+                      {maxed ? 'MAX' : (
+                      <span className="inline-flex items-center justify-center gap-1">
+                        <CoinIcon className="w-3.5 h-3.5" />
+                        {cost}
+                      </span>
+                    )}
                     </button>
                   ) : (
                     <span className="font-display text-xs font-bold text-[#6B4F3F] px-2">LV.{w.unlockAfterLevel}</span>
@@ -285,7 +290,7 @@ export const ShopModal: React.FC<ShopProps> = ({
                       </div>
                       {unlocked && (
                         <div className="text-[10px] font-extrabold text-[#0E7490] mt-0.5">
-                          🔋 {t.id === 'mine' ? `${t.durability + (lvl >= 3 ? 1 : 0)} BLASTS` : t.id === 'decoy' || t.id === 'poisoncake' ? `${Math.round(t.basePower * (1 + (lvl - 1) * 0.25))} HP` : `${Math.round(t.durability * (1 + (lvl - 1) * 0.12))} DURABILITY`} • COST {t.cost}
+                          🔋 {t.id === 'mine' ? `${t.durability + (lvl >= 3 ? 1 : 0)} BLASTS` : t.id === 'decoy' || t.id === 'poisoncake' ? `${Math.round(t.basePower * (1 + (lvl - 1) * 0.25))} HP` : `${Math.round(t.durability * (1 + (lvl - 1) * 0.06))} DURABILITY`} • COST {t.cost}
                         </div>
                       )}
                       {unlocked && <Pips lvl={lvl} max={t.maxMetaLvl} color={t.color} />}
@@ -298,7 +303,12 @@ export const ShopModal: React.FC<ShopProps> = ({
                           maxed ? 'bg-[#E5E7EB] text-[#6B7280]' : 'bg-[#22C55E] text-[#FFF9EE]'
                         }`}
                       >
-                        {maxed ? 'MAX' : `$${cost}`}
+                        {maxed ? 'MAX' : (
+                      <span className="inline-flex items-center justify-center gap-1">
+                        <CoinIcon className="w-3.5 h-3.5" />
+                        {cost}
+                      </span>
+                    )}
                       </button>
                     ) : (
                       <span className="font-display text-xs font-bold text-[#6B4F3F] px-2">LV.{t.unlockAfterLevel}</span>
@@ -340,7 +350,12 @@ export const ShopModal: React.FC<ShopProps> = ({
                           maxed ? 'bg-[#E5E7EB] text-[#6B7280]' : 'bg-[#22C55E] text-[#FFF9EE]'
                         }`}
                       >
-                        {maxed ? 'MAX' : `$${cost}`}
+                        {maxed ? 'MAX' : (
+                      <span className="inline-flex items-center justify-center gap-1">
+                        <CoinIcon className="w-3.5 h-3.5" />
+                        {cost}
+                      </span>
+                    )}
                       </button>
                     ) : (
                       <span className="font-display text-xs font-bold text-[#6B4F3F] px-2">LV.{DOME_GADGET.unlockAfterLevel}</span>
@@ -379,7 +394,12 @@ export const ShopModal: React.FC<ShopProps> = ({
                       maxed ? 'bg-[#E5E7EB] text-[#6B7280]' : 'bg-[#22C55E] text-[#FFF9EE]'
                     }`}
                   >
-                    {maxed ? 'MAX' : `$${cost}`}
+                    {maxed ? 'MAX' : (
+                      <span className="inline-flex items-center justify-center gap-1">
+                        <CoinIcon className="w-3.5 h-3.5" />
+                        {cost}
+                      </span>
+                    )}
                   </button>
                 </div>
               );
@@ -398,6 +418,11 @@ interface ResultProps {
   onRetry: () => void;
   onOpenShop: () => void;
   onHome: () => void;
+  /** Rewarded "double your coins" ad */
+  adAvailable: boolean;
+  adBusy: boolean;
+  doubled: boolean;
+  onDouble: () => void;
 }
 
 export const ResultModal: React.FC<ResultProps> = ({
@@ -408,6 +433,10 @@ export const ResultModal: React.FC<ResultProps> = ({
   onRetry,
   onOpenShop,
   onHome,
+  adAvailable,
+  adBusy,
+  doubled,
+  onDouble,
 }) => {
   const unlockedMeta = result.newlyUnlocked ? getToolMeta(result.newlyUnlocked) : null;
   const hasUpgrade = canAffordAnyUpgrade(save);
@@ -516,21 +545,78 @@ export const ResultModal: React.FC<ResultProps> = ({
               <div className="font-display text-base font-bold">×{result.maxCombo}</div>
             </div>
           </div>
-          {result.cashFromTime > 0 && (
-            <div className="flex items-center justify-between pb-2 mb-2 border-b-2 border-dashed border-[#E5D9C5] font-display text-xs font-bold text-[#7C5E4C]">
-              <span>SPEED BONUS (TIME LEFT)</span>
-              <span className="text-[#15803D]">+${result.cashFromTime}</span>
-            </div>
-          )}
+          {/* One wallet: every coin earned during the stage, itemised */}
+          <div className="space-y-1 pb-2 mb-2 border-b-2 border-dashed border-[#E5D9C5] font-display text-xs font-bold text-[#7C5E4C]">
+            {([
+              ['SQUASHED BUGS', result.cashFromKills],
+              ['WAVE PAYOUTS', result.cashFromWaves],
+              ['STAGE CLEAR', result.cashFromBonus],
+              ['CAKE FRESHNESS', result.cashFromFreshness],
+              ['SPEED BONUS', result.cashFromTime],
+            ] as const)
+              .filter(([, v]) => v > 0)
+              .map(([label, v]) => (
+                <div key={label} className="flex items-center justify-between">
+                  <span>{label}</span>
+                  <span className="text-[#15803D]">+{v}</span>
+                </div>
+              ))}
+            {result.cashFromGolden > 0 ? (
+              <div className="flex items-center justify-between rounded-lg bg-[#FEF9C3] border border-[#CA8A04] px-1.5 py-0.5 text-[#92400E]">
+                <span>★ GOLDEN BUG JACKPOT</span>
+                <span className="text-[#15803D]">+{result.cashFromGolden}</span>
+              </div>
+            ) : result.goldenSeen ? (
+              <div className="flex items-center justify-between text-[#94A3B8]">
+                <span>GOLDEN BUG ESCAPED…</span>
+                <span>+0</span>
+              </div>
+            ) : null}
+          </div>
           <div className="flex items-center justify-between font-display text-base sm:text-lg font-bold text-[#15803D]">
-            <span className="text-[#2B1810] text-sm">
-              {result.victory ? 'PROFIT BANKED' : 'BOUNTY KEPT'}
-            </span>
+            <span className="text-[#2B1810] text-sm">EARNED THIS STAGE</span>
             <span className="inline-flex items-center gap-1.5 bg-[#DCFCE7] border-2 border-[#2B1810] rounded-full px-3 py-0.5">
-              <CashIcon className="w-5 h-4" />+${result.totalCashEarned}
+              <CoinIcon className="w-5 h-5" />+{result.totalCashEarned}
+            </span>
+          </div>
+          <div className="mt-1.5 flex items-center justify-between font-display text-xs font-bold text-[#7C5E4C]">
+            <span>WALLET</span>
+            <span className="inline-flex items-center gap-1 text-[#2B1810]">
+              <CoinIcon className="w-4 h-4" />
+              {save.bankCash}
             </span>
           </div>
         </div>
+
+        {/* Rewarded ad: double the coins earned in this stage */}
+        {adAvailable && result.totalCashEarned > 0 && (
+          <button
+            data-tut="result-double"
+            onClick={onDouble}
+            disabled={doubled || adBusy}
+            className={`relative overflow-hidden mb-3 w-full flex items-center justify-center gap-2.5 rounded-2xl border-[3px] border-[#2B1810] py-2.5 px-3 font-display font-bold text-[#2B1810] cursor-pointer ${
+              doubled
+                ? 'bg-[#BBF7D0] opacity-90 cursor-default'
+                : 'bg-gradient-to-b from-[#FDE047] to-[#F59E0B] animate-ad-btn active:translate-y-[3px]'
+            }`}
+          >
+            {!doubled && <span className="pointer-events-none absolute inset-y-0 w-10 bg-white/55 animate-ad-shine" />}
+            <span className={doubled ? '' : 'animate-ad-coin'}>
+              <CoinIcon className="w-8 h-8" />
+            </span>
+            <span className="flex flex-col items-start leading-tight text-left relative">
+              <span className="text-base sm:text-lg">
+                {doubled ? 'DOUBLED! +' + result.totalCashEarned : adBusy ? 'LOADING AD…' : 'DOUBLE YOUR COINS ×2'}
+              </span>
+              {!doubled && (
+                <span className="text-[11px] font-extrabold text-[#7C2D12]">
+                  WATCH A SHORT AD · +{result.totalCashEarned} MORE COINS
+                </span>
+              )}
+            </span>
+            {!doubled && <Play className="w-5 h-5 fill-current shrink-0 relative" />}
+          </button>
+        )}
 
         {/* Endless Frenzy entry after the final boss */}
         {canEndless && (

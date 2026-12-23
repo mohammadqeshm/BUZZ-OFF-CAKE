@@ -3,6 +3,7 @@ import { FastForward } from 'lucide-react';
 import type { BuzzOffEngine } from '../game/engine';
 import { TRAPS } from '../game/config';
 import type { HudSnapshot, LevelResult, SaveData } from '../game/types';
+import { kv } from '../game/platform';
 
 /**
  * Wordless, hand-pointing tutorial for brand-new players.
@@ -37,10 +38,10 @@ export const TUTORIAL_PADS = [2, 3];
 
 export function tutorialInitialStep(save: SaveData): TutorialStep {
   try {
-    if (window.localStorage.getItem(KEY) === 'done') return 'done';
+    if (kv.get(KEY) === 'done') return 'done';
     // Players who already progressed don't need a tutorial
     if (save.unlockedLevel > 1 || save.totalKills > 0) {
-      window.localStorage.setItem(KEY, 'done');
+      kv.set(KEY, 'done');
       return 'done';
     }
   } catch {
@@ -51,7 +52,7 @@ export function tutorialInitialStep(save: SaveData): TutorialStep {
 
 export function resetTutorialFlag() {
   try {
-    window.localStorage.removeItem(KEY);
+    kv.remove(KEY);
   } catch {
     // ignore
   }
@@ -107,7 +108,7 @@ export function TutorialGuide(props: Props) {
       stepRef.current = s;
       enteredAt.current = performance.now();
       try {
-        if (s === 'done') window.localStorage.setItem(KEY, 'done');
+        if (s === 'done') kv.set(KEY, 'done');
       } catch {
         // ignore
       }

@@ -4,19 +4,26 @@ import { BOSS_KITS, BossKit, BossMoveId, BossMoveSpec } from './bossKits';
 import {
   BUGS,
   cakeDecayRate,
+  clearBonus,
   computeLevelTime,
   createEndlessConfig,
   ENDLESS_LEVEL_ID,
   DOME_GADGET,
+  econStage,
   generateEndlessWave,
+  goldenJackpot,
+  killBudget,
   LEVELS,
   MEME_WORDS,
   pickRandom,
+  safetyPurse,
   TABLE_D,
   TABLE_W,
   TRAPS,
   WEAPON_ORDER,
   WEAPONS,
+  wavePayout,
+  waveRewardSum,
 } from './config';
 import {
   BugVisual,
@@ -57,8 +64,8 @@ const UNLIMITED_WEAPONS = true;
  * touches it, and working on bugs wears it down faster - so a stage-1 trap no longer survives to the end.
  * Lures (Honey Decoy / Poison Cake) are their own HP and are mostly eaten by bugs instead.
  */
-const TRAP_AGE_RATE = 2.5;
-const TRAP_AGE_LURE = 1.2;
+const TRAP_AGE_RATE = 3.2;
+const TRAP_AGE_LURE = 1.5;
 
 interface TreatEntity {
   id: number;
@@ -159,6 +166,8 @@ interface BugEntity {
   hopProgress: number; // -1 = grounded, 0..1 = airborne
   goldenExitX: number;
   goldenExitZ: number;
+  /** Golden Disco Scarab: seconds alive (it always leaves after a short time). */
+  goldLife?: number;
   squashTimer: number;
   visual: BugVisual;
   ambient?: boolean;
@@ -425,7 +434,28 @@ export class BuzzOffEngine {
   private spawnQueue: SpawnTask[] = [];
   private goldenSpawnedThisWave = false;
 
-  private coins = 0;
+  // ONE wallet for the whole game: the persistent save's bankCash. Everything (traps, repairs, dome, shop...)
+  // is paid from it and every kill / wave / stage pays into it.
+  private get coins(): number {
+    return this.save.bankCash;
+  }
+  private set coins(v: number) {
+    const next = Math.max(0, Math.round(v));
+    if (next === this.save.bankCash) return;
+    this.save = { ...this.save, bankCash: next };
+    this.walletDirty = true;
+  }
+  private walletDirty = false;
+  private walletSaveTimer = 0;
+  /** Normalises kill payouts so a whole stage pays about killBudget(stage) coins (see ECONOMY in config.ts). */
+  private killScale = 1;
+  private payCarry = 0;
+  private waveCoinTotal = 0;
+  private goldenCoinTotal = 0;
+  private goldenWave = -1;
+  private goldenSeen = false;
+  private goldenCaught = false;
+  private lastSwingAt = 0;
   private kills = 0;
   private killCoinTotal = 0;
   private combo = 0;
@@ -609,10 +639,21 @@ export class BuzzOffEngine {
   }
 
   public updateSave(save: SaveData) {
-    this.save = save;
+    // While a stage is running the engine owns the wallet (the React copy of the save can be a moment
+    // behind), so a UI toggle such as "mute" must never overwrite the live coin count.
+    this.save = this.phase === 'playing' ? { ...save, bankCash: this.save.bankCash } : save;
     sound.setMuted(save.sfxMuted, save.musicMuted);
     this.emitHud();
   }
+
+  /** Writes the wallet (and the rest of the save) to storage and tells the UI. */
+  private flushWallet = () => {
+    this.walletSaveTimer = 0;
+    if (!this.walletDirty) return;
+    this.walletDirty = false;
+    platformBridge.writeSave(this.save);
+    this.cb.onSave(this.save);
+  };
 
   public loadTitleScene() {
     this.phase = 'title';
@@ -622,6 +663,7 @@ export class BuzzOffEngine {
     // Showcase the iconic sunlit Sunny Kitchen on first visit, or current stage!
     const cfg = this.save.unlockedLevel === 1 ? LEVELS[0] : LEVELS[previewIdx];
     this.setupStage(cfg, true);
+    this.flushWallet();
     // Spawn 3 playful ambient orbiting bugs
     const kinds: BugKind[] = ['mosquito', 'fly', 'mosquito'];
     kinds.forEach((k, i) => {
@@ -656,7 +698,20 @@ export class BuzzOffEngine {
     this.sprayFuel = 1;
     this.selectedTrapToBuild = null;
     this.selectedTrapEntityId = null;
-    this.coins = cfg.startCoins + (this.save.empireLvls.richStart || 0) * 25;
+    // One wallet: keep what the player owns, but never start a stage with less than the safety purse
+    // (so a broke player can still plant a trap and never soft-locks).
+    const purse = safetyPurse(cfg, this.save.empireLvls.richStart || 0);
+    if (this.coins < purse) this.coins = purse;
+    this.flushWallet();
+    this.payCarry = 0;
+    this.waveCoinTotal = 0;
+    this.goldenCoinTotal = 0;
+    this.goldenSeen = false;
+    this.goldenCaught = false;
+    this.killScale = cfg.endless
+      ? 1
+      : killBudget(cfg.id) / Math.max(1, cfg.waves.reduce((a, w) => a + waveRewardSum(w), 0));
+    this.planGoldenWave(cfg);
 
     // Keep best/last unlocked weapon, defaulting to golden if unlocked, else swatter
     if (!this.save.unlockedTools.includes(this.activeWeapon)) {
@@ -674,6 +729,7 @@ export class BuzzOffEngine {
     this.showBanner(cfg.endless ? 'ENDLESS FRENZY!' : `LEVEL ${cfg.id}`, cfg.name.toUpperCase(), 'wave');
     sound.setBgmMode('play');
     platformBridge.gameplayStart();
+    platformBridge.levelStarted(cfg.id);
     this.emitHud();
   }
 
@@ -724,6 +780,7 @@ export class BuzzOffEngine {
     const bonus = this.getEarlyBonus();
     if (bonus > 0 && this.waveIndex > 0) {
       this.coins += bonus;
+      this.waveCoinTotal += bonus;
       this.spawnCallout(`+${bonus} RUSH!`, 0, 1.8, -1.2, '#FACC15', 1.15);
       sound.playCoin();
     } else {
@@ -736,12 +793,15 @@ export class BuzzOffEngine {
     if (paused && this.phase === 'playing') {
       this.phase = 'paused';
       this.pointerDown = false;
+      this.flushWallet();
       platformBridge.gameplayStop();
+      platformBridge.levelPaused(this.level.id, true);
       this.emitHud();
     } else if (!paused && this.phase === 'paused') {
       this.phase = 'playing';
       this.lastFrame = performance.now();
       platformBridge.gameplayStart();
+      platformBridge.levelPaused(this.level.id, false);
       this.emitHud();
     }
   }
@@ -1001,7 +1061,7 @@ export class BuzzOffEngine {
     const lvl = this.save.trapLvls[kind] || 1;
     if (this.isLure(kind)) return this.getDecoyMaxHp(tier, kind);
     if (kind === 'mine') return def.durability + (tier - 1) + (lvl >= 3 ? 1 : 0);
-    return Math.round(def.durability * (1 + (tier - 1) * 0.4) * (1 + (lvl - 1) * 0.12));
+    return Math.round(def.durability * (1 + (tier - 1) * 0.25) * (1 + (lvl - 1) * 0.06));
   }
 
   /** Selling pays 75% of what you invested, scaled by the trap's condition (a worn-out trap is worth little). */
@@ -1013,7 +1073,7 @@ export class BuzzOffEngine {
   private trapRepairCost(tr: TrapEntity): number {
     const missing = 1 - tr.dur / tr.maxDur;
     if (missing < 0.04) return 0;
-    return Math.max(6, Math.round(TRAPS[tr.kind].cost * 0.8 * missing));
+    return Math.max(4, Math.round(TRAPS[tr.kind].cost * 0.55 * missing));
   }
 
   public repairSelectedTrap() {
@@ -1515,7 +1575,22 @@ export class BuzzOffEngine {
 
   private getEarlyBonus(): number {
     if (this.waveIndex === 0) return 0;
-    return Math.max(8, Math.round(this.prepTimer * 3.5));
+    return Math.max(3, Math.round(this.prepTimer * (1 + econStage(this.level, this.waveIndex + 1) * 0.05)));
+  }
+
+  /**
+   * Every campaign stage sends the golden Disco Scarab through at least once: one wave is picked at random
+   * (never the boss wave when avoidable) and the scarab shows up at a random moment inside it.
+   */
+  private planGoldenWave(cfg: LevelConfig) {
+    if (cfg.endless) {
+      this.goldenWave = -1; // endless: a scarab visits every second wave (see beginCurrentWave)
+      return;
+    }
+    const all = cfg.waves.map((_, i) => i);
+    const calm = all.filter((i) => !cfg.waves[i].boss);
+    const pool = calm.length > 0 ? calm : all;
+    this.goldenWave = pool[Math.floor(Math.random() * pool.length)];
   }
 
   private getDecoyMaxHp(tier: number, kind: TrapId = 'decoy'): number {
@@ -1610,6 +1685,13 @@ export class BuzzOffEngine {
   }
 
   private clearStage() {
+    // Coins still flying towards the counter belong to the player
+    for (const c of this.coinFxs) {
+      if (!c.collected && c.value > 0) {
+        c.collected = true;
+        this.coins += c.value;
+      }
+    }
     this.resetEffects();
     for (const t of this.treats) {
       t.visual.facePainter.dispose();
@@ -1709,13 +1791,22 @@ export class BuzzOffEngine {
       sound.setBgmMode('play');
     }
 
-    // Golden Disco Scarab bonus chance!
-    const bountyBonus = (this.save.empireLvls.bounty || 0) * 0.08;
-    const gChance = (wave.goldenChance ?? 0.25) + bountyBonus;
-    if (!this.goldenSpawnedThisWave && Math.random() < gChance) {
+    // Endless Frenzy: kill payouts are normalised per wave (the waves are generated on the fly)
+    if (this.level.endless) {
+      const st = econStage(this.level, this.waveIndex + 1);
+      this.killScale = (killBudget(st) / 5) / Math.max(1, waveRewardSum(wave));
+    }
+
+    // Golden Disco Scarab: ONE guaranteed visit per stage (in a random wave, at a random moment among the
+    // other bugs) plus a small extra chance in other waves. If you miss it, it is gone for good.
+    const bountyBonus = (this.save.empireLvls.bounty || 0) * 0.03;
+    const extraChance = (wave.goldenChance ?? 0.25) * 0.16 + bountyBonus;
+    const guaranteed = this.level.endless ? this.waveIndex % 2 === 1 : this.waveIndex === this.goldenWave;
+    if (!this.goldenSpawnedThisWave && (guaranteed || Math.random() < extraChance)) {
       this.goldenSpawnedThisWave = true;
+      const lastSpawn = this.spawnQueue.reduce((m, t) => Math.max(m, t.time), 0);
       this.spawnQueue.push({
-        time: 4.5 + Math.random() * 5.0,
+        time: 3.2 + Math.random() * Math.max(3, lastSpawn - 3.2),
         kind: 'golden',
         edge: Math.random() < 0.5 ? 'left' : 'right',
       });
@@ -1803,7 +1894,12 @@ export class BuzzOffEngine {
     this.bugs.push(bug);
 
     if (kind === 'golden') {
-      this.spawnCallout('GOLD BUG!', Math.max(-5, Math.min(5, x)), 1.5, z, '#FACC15', 1.2);
+      this.goldenSeen = true;
+      bug.goldLife = 0;
+      bug.abilityTimer = 0.5 + Math.random() * 0.5;
+      this.spawnCallout('GOLD BUG!', Math.max(-5, Math.min(5, x)), 1.5, z, '#FACC15', 1.2, true);
+      this.showBanner('GOLD BUG!', 'CATCH IT BEFORE IT FLIES AWAY!', 'rush');
+      sound.playCoin();
     }
     return bug;
   }
@@ -1830,6 +1926,7 @@ export class BuzzOffEngine {
     }
     window.addEventListener('keydown', this.onKeyDown);
     document.addEventListener('visibilitychange', this.onVisibility);
+    window.addEventListener('pagehide', this.flushWallet);
   }
 
   private onContextMenu = (e: MouseEvent) => {
@@ -1841,7 +1938,7 @@ export class BuzzOffEngine {
 
   private onVisibility = () => {
     const hidden = document.hidden;
-    sound.setHidden(hidden);
+    sound.setHidden(hidden || !platformBridge.isAudioEnabled());
     if (hidden && this.phase === 'playing') {
       this.setPaused(true);
     }
@@ -1974,11 +2071,14 @@ export class BuzzOffEngine {
     const aim = this.resolveAimPoint(this.pointerIsTouch);
 
     // 2. If tapping an existing trap with NO bug right on top of it, inspect/upgrade it
+    // Only a deliberate, calm tap opens the trap menu: never while a bug is close to the finger, never in the
+    // middle of a swatting spree, so fast swatting can't pop the repair / upgrade / sell menu by accident.
     const nearBug =
       aim.directBug ||
-      this.bugs.some((b) => b.hp > 0 && Math.hypot(b.x - this.pointerWorld.x, b.z - this.pointerWorld.z) < 1.15);
-    if (!nearBug) {
-      const pad = this.findNearestPad(this.pointerWorld.x, this.pointerWorld.z, 0.92);
+      this.bugs.some((b) => b.hp > 0 && !b.ambient && Math.hypot(b.x - this.pointerWorld.x, b.z - this.pointerWorld.z) < 1.8);
+    const swatting = !this.inPrep && performance.now() - this.lastSwingAt < 1300 && this.bugs.some((b) => b.hp > 0 && !b.ambient);
+    if (!nearBug && !swatting) {
+      const pad = this.findNearestPad(this.pointerWorld.x, this.pointerWorld.z, this.pointerIsTouch ? 0.85 : 0.75);
       if (pad && pad.trapId !== null) {
         if (this.traps.find((t) => t.id === pad.trapId)?.fly) return;
         this.selectedTrapEntityId = this.selectedTrapEntityId === pad.trapId ? null : pad.trapId;
@@ -2107,8 +2207,10 @@ export class BuzzOffEngine {
     }
     this.firing = true;
     this.wHits = 0;
+    this.lastSwingAt = performance.now();
     this.fireWeaponCore(id, x, z, isTouch);
     this.firing = false;
+    this.spookGolden(x, z);
     // Charge only burns when the weapon really touched bugs
     // (area weapons are capped so one big swing never drains the whole gauge)
     if (this.wHits > 0) this.wearWeapon(id, Math.min(this.wHits, 6) * WEAPONS[id].hitCost);
@@ -2254,7 +2356,7 @@ export class BuzzOffEngine {
     def: (typeof WEAPONS)[WeaponId]
   ) {
     const color = def.color;
-    const inR = (b: BugEntity, r = hitR) => b.hp > 0 && b.kind !== 'golden' && Math.hypot(b.x - x, b.z - z) <= r + b.radius;
+    const inR = (b: BugEntity, r = hitR) => b.hp > 0 && Math.hypot(b.x - x, b.z - z) <= r + b.radius;
     switch (id) {
       case 'frostgun': {
         sound.playFrost();
@@ -2297,7 +2399,7 @@ export class BuzzOffEngine {
         this.shakeAmp = Math.max(this.shakeAmp, 0.22);
         sound.playLaser();
         for (const b of [...this.bugs]) {
-          if (b.hp <= 0 || b.kind === 'golden') continue;
+          if (b.hp <= 0) continue;
           if (Math.abs(b.x - x) <= radius + b.radius * 0.4) this.damageBug(b, damage, true, 'gear', x, b.z, def.knockback);
         }
         break;
@@ -2394,7 +2496,7 @@ export class BuzzOffEngine {
         this.spawnCallout('ROLL OUT!', x, 1.6, z, '#FDE68A', 1.3, true);
         this.shakeAmp = Math.max(this.shakeAmp, 0.3);
         for (const b of [...this.bugs]) {
-          if (b.hp <= 0 || b.kind === 'golden') continue;
+          if (b.hp <= 0) continue;
           if (Math.abs(b.z - z) <= radius + b.radius * 0.5) {
             b.stunTimer = Math.max(b.stunTimer, b.isBoss ? 0.3 : 0.7);
             // launch every bug back towards the edge of the table, away from the cakes
@@ -2489,6 +2591,14 @@ export class BuzzOffEngine {
       b.vz += (dz / len) * kb - kb * 0.25;
     }
 
+    // The golden scarab bolts the moment it is hit (but never gets away for free)
+    if (b.hp > 0 && b.kind === 'golden') {
+      const ang = Math.random() * Math.PI * 2;
+      b.vx += Math.cos(ang) * 9;
+      b.vz += Math.sin(ang) * 9;
+      this.spawnCallout('OUCH! GOLD!', b.x, 1.2, b.z, '#FDE047', 0.95);
+    }
+
     // Hilarious Turbo Roach panic sideways juke on first non-lethal hit!
     if (b.hp > 0 && b.kind === 'roach' && !b.juked && !b.isBoss && source !== 'trap') {
       b.juked = true;
@@ -2523,25 +2633,39 @@ export class BuzzOffEngine {
     if (this.combo >= 10 && this.combo % 10 === 0 && this.sugarRushTimer <= 0.5) {
       this.sugarRushTimer = 6.0 + rushLvl * 1.2;
       sound.playSugarRush();
-      this.showBanner('SUGAR RUSH!', '2X COINS • TURBO SPEED!', 'rush');
+      this.showBanner('SUGAR RUSH!', '+50% COINS • TURBO SPEED!', 'rush');
     }
 
-    // Coin calculation (bounty + combo + weapon bonus + sugar rush!)
-    const bountyMult = 1 + (this.save.empireLvls.bounty || 0) * 0.15;
-    const comboMult = 1 + Math.min(0.6, Math.floor(this.combo / 4) * 0.12);
-    const sourceMult = source === 'golden' ? 2.0 : source === 'vac' ? 1.35 : source === 'zap' ? 1.2 : 1.0;
-    const rushMult = this.sugarRushTimer > 0 ? 2.0 : 1.0;
-    const totalCoins = Math.max(1, Math.round(b.reward * bountyMult * comboMult * sourceMult * rushMult));
-    this.killCoinTotal += totalCoins;
+    // Coin calculation. Regular bugs pay very little (their share of the stage's kill budget); the golden
+    // scarab pays a big fixed jackpot. Bounty / combo / rush only add modest bonuses on top.
+    const bountyMult = 1 + (this.save.empireLvls.bounty || 0) * 0.1;
+    const comboMult = 1 + Math.min(0.3, Math.floor(this.combo / 5) * 0.06);
+    const sourceMult = source === 'golden' ? 1.25 : source === 'vac' ? 1.15 : source === 'zap' ? 1.1 : 1.0;
+    const rushMult = this.sugarRushTimer > 0 ? 1.5 : 1.0;
+    const isJackpot = b.kind === 'golden';
+    let totalCoins: number;
+    if (isJackpot) {
+      totalCoins = Math.max(1, Math.round(goldenJackpot(econStage(this.level, this.waveIndex + 1)) * bountyMult));
+      this.goldenCoinTotal += totalCoins;
+      this.goldenCaught = true;
+    } else {
+      // fractional payouts are carried over so cheap bugs never round to a fake free coin
+      this.payCarry += b.reward * this.killScale * bountyMult * comboMult * sourceMult * rushMult;
+      totalCoins = Math.floor(this.payCarry);
+      this.payCarry -= totalCoins;
+      this.killCoinTotal += totalCoins;
+    }
 
     // Spawn glossy bouncing 3D coins!
-    const coinCount = b.isBoss ? 10 : b.kind === 'golden' ? 7 : totalCoins >= 20 ? 3 : 1;
-    const perCoin = Math.floor(totalCoins / coinCount);
-    let rem = totalCoins - perCoin * coinCount;
-    for (let i = 0; i < coinCount; i++) {
-      const val = perCoin + (rem > 0 ? 1 : 0);
-      if (rem > 0) rem--;
-      this.spawnCoin(b.x, Math.max(0.3, b.y), b.z, val);
+    if (totalCoins > 0) {
+      const coinCount = Math.min(totalCoins, b.isBoss ? 10 : isJackpot ? 16 : totalCoins >= 20 ? 3 : 1);
+      const perCoin = Math.floor(totalCoins / coinCount);
+      let rem = totalCoins - perCoin * coinCount;
+      for (let i = 0; i < coinCount; i++) {
+        const val = perCoin + (rem > 0 ? 1 : 0);
+        if (rem > 0) rem--;
+        this.spawnCoin(b.x, Math.max(0.3, b.y), b.z, val);
+      }
     }
 
     // Splat decal & burst
@@ -2561,8 +2685,7 @@ export class BuzzOffEngine {
       this.spawnConfetti(b.x, 1.4, b.z, 28);
       this.spawnCallout(pickRandom(MEME_WORDS.bosskill), b.x, 1.8, b.z, '#FACC15', 1.55, true);
     } else if (b.kind === 'golden') {
-      this.spawnConfetti(b.x, 1.0, b.z, 16);
-      this.spawnCallout(`JACKPOT +${totalCoins}!`, b.x, 1.4, b.z, '#FACC15', 1.35, true);
+      this.goldenJackpotBlast(b, totalCoins);
     } else if (now - this.lastCalloutAt > 260) {
       const pool =
         source === 'chancla'
@@ -2594,6 +2717,53 @@ export class BuzzOffEngine {
           : '#FFF9EE';
       if (source !== 'trap' || Math.random() < 0.35) {
         this.spawnCallout(pickRandom(pool), b.x, Math.max(0.8, b.y + 0.4), b.z, col, source === 'chancla' ? 1.25 : 0.98);
+      }
+    }
+  }
+
+  /** The surprise: the Disco Scarab bursts into a fountain of gold, rings, confetti and a big jackpot shout. */
+  private goldenJackpotBlast(b: BugEntity, totalCoins: number) {
+    this.shakeAmp = Math.max(this.shakeAmp, 0.42);
+    this.hitstop = Math.max(this.hitstop, 0.09);
+    this.spawnConfetti(b.x, 1.1, b.z, 44);
+    this.spawnRing(b.x, b.z, '#FACC15', 0.3, 4.6, 0.55);
+    this.spawnRing(b.x, b.z, '#FFFFFF', 0.2, 3.0, 0.4);
+    this.spawnRing(b.x, b.z, '#FB923C', 0.4, 6.0, 0.75);
+    this.spawnBurst(b.x, Math.max(0.5, b.y), b.z, '#FDE047', 34, 7.5);
+    this.spawnBurst(b.x, Math.max(0.5, b.y), b.z, '#FFFFFF', 18, 4.5);
+    // glittering gold sparks rain down for a moment
+    for (let i = 0; i < 26; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const r = Math.random() * 1.4;
+      this.spawnParticle(b.x + Math.cos(a) * r, 0.9 + Math.random() * 1.4, b.z + Math.sin(a) * r, 0, -1.2 - Math.random(), 0, 0, 1.0, 0.16, 0.02, i % 2 ? '#FDE047' : '#FFFFFF', true);
+    }
+    this.delayed.push({
+      t: 0.22,
+      fn: () => {
+        this.spawnRing(b.x, b.z, '#FDE047', 0.3, 5.2, 0.5);
+        this.spawnConfetti(b.x, 1.6, b.z, 30);
+      },
+    });
+    sound.playPartyHorn();
+    sound.playCashRegister();
+    this.showBanner('GOLDEN JACKPOT!', `+${totalCoins} COINS`, 'rush');
+    this.spawnCallout(`JACKPOT +${totalCoins}!`, b.x, 1.5, b.z, '#FACC15', 1.6, true);
+  }
+
+  /** Swinging near the golden scarab spooks it: it jukes away (it is fast and slippery, but never untouchable). */
+  private spookGolden(x: number, z: number) {
+    for (const g of this.bugs) {
+      if (g.kind !== 'golden' || g.hp <= 0) continue;
+      const dx = g.x - x;
+      const dz = g.z - z;
+      const d = Math.hypot(dx, dz);
+      if (d < 3.0 && Math.random() < 0.6) {
+        const l = d || 1;
+        // dash mostly sideways/away from the swing
+        g.vx += (dx / l) * 6.5 + (Math.random() - 0.5) * 6;
+        g.vz += (dz / l) * 6.5 + (Math.random() - 0.5) * 6;
+        this.spawnRing(g.x, g.z, '#FDE047', 0.2, 1.1, 0.25);
+        this.spawnCallout(pickRandom(['WHOOSH!', 'MISSED ME!', 'TOO SLOW!', 'NOPE!']), g.x, 1.3, g.z, '#FDE047', 0.95);
       }
     }
   }
@@ -2736,6 +2906,10 @@ export class BuzzOffEngine {
       if (this.bannerTimer <= 0) this.banner = null;
     }
 
+    // Persist the wallet every few seconds (cheap: only when it changed)
+    this.walletSaveTimer += dt;
+    if (this.walletDirty && this.walletSaveTimer > 3) this.flushWallet();
+
     // Wave state machine
     if (this.inPrep) {
       if (!this.tutHold) this.prepTimer -= dt;
@@ -2751,8 +2925,9 @@ export class BuzzOffEngine {
       }
 
       // Check wave clear (ignore fleeing golden bug? No, wait until combat bugs cleared!)
-      const activeCombatBugs = this.bugs.some((b) => b.kind !== 'golden');
-      const queuedCombat = this.spawnQueue.some((t) => t.kind !== 'golden');
+      // The golden scarab is part of the wave: it either gets squashed or flies away (it always leaves within seconds)
+      const activeCombatBugs = this.bugs.some((b) => !b.ambient);
+      const queuedCombat = this.spawnQueue.length > 0;
       if (!activeCombatBugs && !queuedCombat) {
         this.onWaveCleared();
       }
@@ -2847,16 +3022,16 @@ export class BuzzOffEngine {
       }
     }
 
+    // Wave payout (Bakery Bank makes it bigger). It is a flat, stage-scaled amount: hoarding earns nothing extra.
+    const payout = wavePayout(econStage(this.level, this.waveIndex + 1), this.save.empireLvls.interest || 0);
+    this.coins += payout;
+    this.waveCoinTotal += payout;
+
     const isLast = !this.level.endless && this.waveIndex >= this.level.waves.length - 1;
     if (isLast) {
       this.finishLevel(true);
       return;
     }
-
-    // Compound Interest payout + Frosting regen!
-    const interestRate = 0.08 + (this.save.empireLvls.interest || 0) * 0.04;
-    const interest = Math.min(140, Math.max(8, Math.round(this.coins * interestRate)));
-    this.coins += interest;
 
     const regenPct = (this.save.empireLvls.frosting || 0) * 0.035;
     for (const tr of this.treats) {
@@ -2875,8 +3050,8 @@ export class BuzzOffEngine {
 
     sound.playWaveClear();
     sound.setBgmMode('play');
-    this.showBanner('WAVE CLEAR!', `+${interest} BANK INTEREST!`, 'interest');
-    this.spawnCallout(`+${interest} INTEREST!`, 0, 2.0, 0, '#4ADE80', 1.25, true);
+    this.showBanner('WAVE CLEAR!', `+${payout} COINS`, 'interest');
+    this.spawnCallout(`+${payout} WAVE BONUS!`, 0, 2.0, 0, '#4ADE80', 1.25, true);
 
     this.waveIndex++;
     this.inPrep = true;
@@ -2914,23 +3089,36 @@ export class BuzzOffEngine {
       sound.setBgmMode('calm');
     }
 
-    // Generous, rewarding Bakery Cash calculation
-    const firstClear = victory && !this.level.endless && !(this.save.stars[this.level.id] > 0);
-    const cashFromKills = Math.round(this.kills * (victory ? 1.8 : 1.4) + (this.level.endless ? this.waveIndex * 28 : 0));
-    const cashFromFreshness = victory ? Math.round((freshnessPct / 100) * (this.level.clearCash * 0.45)) : 0;
-    const cashFromLeftover = victory ? Math.min(180, Math.round(this.coins * 0.3)) : 0;
-    const cashFromBonus = victory
-      ? Math.round(this.level.clearCash * (firstClear ? 1.0 : 0.65))
-      : Math.max(15, Math.round(this.waveIndex * 16));
-    const cashFromTime = victory && this.timeTotal > 0 ? Math.min(90, Math.round(this.timeLeft * 0.35)) : 0;
-    const totalCashEarned = cashFromKills + cashFromFreshness + cashFromLeftover + cashFromBonus + cashFromTime;
+    // Coins still flying towards the counter are already earned
+    for (const c of this.coinFxs) {
+      if (!c.collected && c.value > 0) {
+        c.collected = true;
+        this.coins += c.value;
+      }
+    }
 
-    // Update persistent save
+    // ONE wallet: kills, the golden jackpot and wave payouts were already paid into it live during the
+    // stage. Only the end-of-stage bonuses are added now. The receipt shows the whole gross income.
+    const stage = econStage(this.level, this.waveIndex + 1);
+    const firstClear = victory && !this.level.endless && !(this.save.stars[this.level.id] > 0);
+    const bonusBase = clearBonus(stage);
+    const cashFromKills = this.killCoinTotal;
+    const cashFromGolden = this.goldenCoinTotal;
+    const cashFromWaves = this.waveCoinTotal;
+    const cashFromBonus = victory && !this.level.endless ? Math.round(bonusBase * (firstClear ? 1 : 0.55)) : 0;
+    const cashFromFreshness = victory && !this.level.endless ? Math.round((freshnessPct / 100) * bonusBase * 0.4) : 0;
+    const cashFromTime =
+      victory && this.timeTotal > 0 ? Math.min(Math.round(15 + stage * 2), Math.round(this.timeLeft * 0.2)) : 0;
+    const lateBonuses = cashFromBonus + cashFromFreshness + cashFromTime;
+    const totalCashEarned = cashFromKills + cashFromGolden + cashFromWaves + lateBonuses;
+    this.coins += lateBonuses;
+    this.walletDirty = false;
+
+    // Update persistent save (the wallet is already part of this.save)
     const nextSave: SaveData = {
       ...this.save,
       stars: { ...this.save.stars },
       unlockedTools: [...this.save.unlockedTools],
-      bankCash: this.save.bankCash + totalCashEarned,
       totalKills: this.save.totalKills + this.kills,
     };
 
@@ -2955,6 +3143,7 @@ export class BuzzOffEngine {
 
     this.save = nextSave;
     platformBridge.writeSave(nextSave);
+    platformBridge.levelEnded(this.level.id, victory);
     this.emitHud();
 
     this.cb.onResult(
@@ -2971,10 +3160,14 @@ export class BuzzOffEngine {
         kills: this.kills,
         maxCombo: this.maxCombo,
         cashFromKills,
+        cashFromGolden,
+        cashFromWaves,
         cashFromFreshness,
-        cashFromLeftover,
         cashFromBonus,
         totalCashEarned,
+        goldenCaught: this.goldenCaught,
+        goldenSeen: this.goldenSeen,
+        walletAfter: nextSave.bankCash,
         newlyUnlocked,
         unlockedEndless,
         timeUp,
@@ -4106,7 +4299,9 @@ export class BuzzOffEngine {
 
           const fx = Math.sin(tr.aimAngle);
           const fz = Math.cos(tr.aimAngle);
-          const push = TRAPS.fan.basePower * (1 + (tr.tier - 1) * 0.28) * (1 + (metaLvl - 1) * 0.15);
+          // The wind pushes a bug BACK at a fraction of its own walking speed, so it is badly slowed and
+          // shoved off course but ALWAYS keeps creeping towards the cake (it can never be pinned in place).
+          const windFrac = Math.min(0.6, 0.42 + (tr.tier - 1) * 0.04 + (metaLvl - 1) * 0.02);
           let blown = 0;
           for (const b of [...this.bugs]) {
             if (b.hp <= 0 || b.kind === 'golden') continue;
@@ -4117,9 +4312,11 @@ export class BuzzOffEngine {
             const dot = (dx * fx + dz * fz) / d;
             if (dot > 0.58) {
               blown++;
-              const factor = (b.flying ? 1.25 : 0.72) * (b.isBoss ? 0.24 : 1);
-              b.vx += fx * push * factor * dt * 3.1;
-              b.vz += fz * push * factor * dt * 3.1;
+              // steady-state wind speed = windFrac x the bug's own speed (velocity damping is exp(-5.8 t))
+              const windSpeed = b.speed * windFrac * (b.flying ? 1 : 0.85) * (b.isBoss ? 0.35 : 1);
+              const lat = (b.id % 2 === 0 ? 1 : -1) * 0.38; // gentle sideways deflection
+              b.vx += (fx - fz * lat) * windSpeed * 5.8 * dt;
+              b.vz += (fz + fx * lat) * windSpeed * 5.8 * dt;
               if (tr.tier >= 2) {
                 this.damageBug(b, (5 * tr.tier * metaMult) * dt, false, 'trap', tr.x, tr.z, 0);
               }
@@ -4288,26 +4485,50 @@ export class BuzzOffEngine {
         }
       }
 
-      // Golden Disco Scarab sprints diagonally across table and exits!
+      // Golden Disco Scarab: a fast, twitchy flyer that weaves and jukes across the table and leaves for good
       if (b.kind === 'golden') {
+        b.goldLife = (b.goldLife ?? 0) + dt;
         const dx = b.goldenExitX - b.x;
         const dz = b.goldenExitZ - b.z;
-        const d = Math.hypot(dx, dz);
-        if (d < 0.4) {
+        const d = Math.hypot(dx, dz) || 0.001;
+        if (d < 0.5 || b.goldLife > 13) {
           const idx = this.bugs.indexOf(b);
           if (idx !== -1) this.bugs.splice(idx, 1);
+          this.spawnCallout('IT GOT AWAY...', Math.max(-5, Math.min(5, b.x)), 1.3, Math.max(-3.5, Math.min(2, b.z)), '#CBD5E1', 1.0, true);
           this.worldGroup.remove(b.visual.root);
           this.disposeObject(b.visual.root);
           continue;
         }
-        b.x += (dx / d) * b.speed * dt;
-        b.z += (dz / d) * b.speed * dt + Math.sin(b.phase * 0.9) * dt * 1.1;
-        b.y = 0.85 + Math.sin(b.phase * 1.3) * 0.2;
+        const fx = dx / d;
+        const fz = dz / d;
+        const lx = -fz;
+        const lz = fx;
+        // zig-zag weave + random sideways juke bursts
+        const weave = Math.sin(b.goldLife * 3.6 + b.phase) * 0.9 + Math.sin(b.goldLife * 8.3) * 0.25;
+        b.abilityTimer -= dt;
+        if (b.abilityTimer <= 0) {
+          b.abilityTimer = 0.55 + Math.random() * 0.75;
+          const side = Math.random() < 0.5 ? -1 : 1;
+          b.vx += lx * side * 8.5;
+          b.vz += lz * side * 8.5;
+          this.spawnRing(b.x, b.z, '#FDE047', 0.15, 0.9, 0.22);
+        }
+        const sp = b.speed * (b.stunTimer > 0 ? 0 : b.slowFactor) * (this.fx.timeSlow > 0 ? 0.5 : 1);
+        b.x += (fx * sp + lx * weave * sp * 0.55) * dt + b.vx * dt;
+        b.z += (fz * sp + lz * weave * sp * 0.55) * dt + b.vz * dt;
+        const gd = Math.exp(-4.2 * dt);
+        b.vx *= gd;
+        b.vz *= gd;
+        b.x = Math.max(-TABLE_W / 2 - 1.4, Math.min(TABLE_W / 2 + 1.4, b.x));
+        b.z = Math.max(-TABLE_D / 2 - 0.2, Math.min(TABLE_D / 2 - 1.2, b.z));
+        b.y = 0.95 + Math.sin(b.goldLife * 7 + b.phase) * 0.28;
         b.visual.root.position.set(b.x, 0, b.z);
         b.visual.body.position.y = b.y;
-        b.visual.body.rotation.y = Math.atan2(dx, dz);
-        if (Math.random() < dt * 10) {
-          this.spawnParticle(b.x, b.y, b.z, 0, 0.8, 0, 0, 0.35, 0.1, 0.01, '#FDE047', true);
+        b.visual.body.rotation.y = Math.atan2(fx + lx * weave * 0.5, fz + lz * weave * 0.5);
+        b.visual.body.rotation.z = Math.sin(b.goldLife * 9) * 0.25;
+        b.visual.stunRing.visible = b.stunTimer > 0;
+        if (Math.random() < dt * 28) {
+          this.spawnParticle(b.x, b.y, b.z, 0, 0.6, 0, 0, 0.45, 0.13, 0.01, Math.random() < 0.5 ? '#FDE047' : '#FFFFFF', true);
         }
         this.animateBugLimbs(b, dt);
         continue;
@@ -5253,6 +5474,9 @@ export class BuzzOffEngine {
   }
 
   public dispose() {
+    this.walletDirty = true;
+    this.flushWallet();
+    window.removeEventListener('pagehide', this.flushWallet);
     this.disposed = true;
     if (this.rafId !== null) cancelAnimationFrame(this.rafId);
     const el = this.renderer.domElement;

@@ -374,3 +374,37 @@
   background: rgba(250, 204, 21, 0.1);
   animation: tutRing 1.15s ease-in-out infinite;
 }
+
+/* ───────── "Watch an ad to DOUBLE your coins" attention button ───────── */
+@keyframes adWiggle {
+  0%, 100% { transform: scale(1) rotate(0deg); }
+  8% { transform: scale(1.07) rotate(-2.2deg); }
+  16% { transform: scale(1.1) rotate(2.2deg); }
+  24% { transform: scale(1.07) rotate(-1.6deg); }
+  32% { transform: scale(1.04) rotate(1.2deg); }
+  42% { transform: scale(1) rotate(0deg); }
+}
+@keyframes adGlow {
+  0%, 100% { box-shadow: 0 5px 0 #2B1810, 0 0 0 0 rgba(250, 204, 21, 0.75); }
+  50% { box-shadow: 0 5px 0 #2B1810, 0 0 0 14px rgba(250, 204, 21, 0); }
+}
+@keyframes adShine {
+  0% { transform: translateX(-140%) skewX(-20deg); }
+  55%, 100% { transform: translateX(260%) skewX(-20deg); }
+}
+@keyframes adCoinBounce {
+  0%, 100% { transform: translateY(0) rotate(0deg); }
+  50% { transform: translateY(-4px) rotate(14deg); }
+}
+.animate-ad-btn {
+  animation: adWiggle 2.4s ease-in-out infinite, adGlow 1.5s ease-out infinite;
+}
+.animate-ad-shine {
+  animation: adShine 2.4s ease-in-out infinite;
+}
+.animate-ad-coin {
+  animation: adCoinBounce 0.9s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .animate-ad-btn, .animate-ad-shine, .animate-ad-coin { animation: none; }
+}
